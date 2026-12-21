@@ -18,7 +18,8 @@ This machine is a Windows Server VM. It has no audio endpoint, no media session,
 
 - Tauri 2, React, TypeScript, Vite, Motion, and the glass themes (dark, light, pure, midnight, system)
 - Settings file with versioned defaults. A bad file is kept aside and replaced. Verified by unit tests and by the file the running app wrote
-- Island placement. After launch, settings stored `x: 272`, `y: 16`
+- Island placement uses the monitor work area and scale, and clamps a saved position onto the nearest work area
+- `GLASSCORE.exe --get-volume <file>` writes a `get_volume` report. On a machine with no endpoint the report says volume is unavailable
 - Close hides the window instead of quitting. The process stayed resident after launch
 - Tray icon created. If tray setup had failed, startup would have stopped
 - In-app event log. The first event was “GLASSCORE started”
@@ -40,8 +41,8 @@ This machine is a Windows Server VM. It has no audio endpoint, no media session,
 
 - Changing the Windows default audio device opens Settings. There is no stable public API to set it inside the app
 - Global shortcuts are registered, and a failed registration is reported when settings are saved. The keys were not pressed in this session
-- “Start with Windows” writes the current-user Run key. It was left off, so the registry write was not toggled during this run
-- Click-through outside the island card is implemented with cursor polling. A click on the desktop beside the card was not measured here
+- “Start with Windows” writes and deletes the current-user Run key. A test enabled it, read `--autostart` back, cleared it, and restored whatever was there before
+- Click-through is on after the island reports its card. Until that report arrives the window accepts clicks, so the card is usable immediately
 - Windows notification center is not read. The Notifications page is GLASSCORE’s own log, and it says so
 
 ## 4. Not done

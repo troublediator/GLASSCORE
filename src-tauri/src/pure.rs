@@ -252,6 +252,59 @@ pub fn default_island_position(screen: ScreenRect, window_w: i32, margin: i32) -
     (x, y)
 }
 
+/// Keep the island inside a work area. Physical pixels, so DPI is already in the rects.
+pub fn clamp_island_origin(
+    x: i32,
+    y: i32,
+    window_w: i32,
+    window_h: i32,
+    areas: &[ScreenRect],
+) -> (i32, i32) {
+    if areas.is_empty() || window_w <= 0 || window_h <= 0 {
+        return (x, y);
+    }
+    let anchor_x = x.saturating_add(window_w / 2);
+    let anchor_y = y.saturating_add(24);
+    let area = areas
+        .iter()
+        .find(|area| contains(area, anchor_x, anchor_y))
+        .unwrap_or_else(|| nearest(areas, anchor_x, anchor_y));
+    let min_x = area.x;
+    let max_x = area.x.saturating_add(area.w).saturating_sub(window_w);
+    let min_y = area.y;
+    let max_y = area
+        .y
+        .saturating_add(area.h)
+        .saturating_sub(window_h.min(120))
+        .max(min_y);
+    let next_x = if max_x < min_x {
+        area.x
+    } else {
+        x.clamp(min_x, max_x)
+    };
+    let next_y = y.clamp(min_y, max_y);
+    (next_x, next_y)
+}
+
+fn contains(area: &ScreenRect, x: i32, y: i32) -> bool {
+    area.w > 0
+        && area.h > 0
+        && x >= area.x
+        && x < area.x.saturating_add(area.w)
+        && y >= area.y
+        && y < area.y.saturating_add(area.h)
+}
+
+fn nearest(areas: &[ScreenRect], x: i32, y: i32) -> &ScreenRect {
+    areas.iter().min_by_key(|area| {
+        let cx = area.x.saturating_add(area.w / 2);
+        let cy = area.y.saturating_add(area.h / 2);
+        let dx = i64::from(cx - x);
+        let dy = i64::from(cy - y);
+        dx * dx + dy * dy
+    }).expect("areas is not empty")
+}
+
 pub fn map_percent_to_range(percent: u32, min: u32, max: u32) -> u32 {
     let percent = percent.min(100);
     if max <= min {
@@ -356,6 +409,21 @@ mod tests {
             default_island_position(screens[0], 480, 16),
             ((1920 - 480) / 2, 16)
         );
+    }
+
+    #[test]
+    fn island_is_clamped_into_the_work_area() {
+        let areas = [
+            ScreenRect { x: 0, y: 0, w: 1920, h: 1040 },
+            ScreenRect { x: 1920, y: 0, w: 1280, h: 800 },
+        ];
+        assert_eq!(clamp_island_origin(400, 20, 480, 380, &areas), (400, 20));
+        let (x, y) = clamp_island_origin(-2000, -400, 480, 380, &areas);
+        assert!(x >= 0 && y >= 0);
+        let (x, y) = clamp_island_origin(5000, 20, 480, 380, &areas);
+        assert!(x >= 1920);
+        assert!(x + 480 <= 1920 + 1280);
+        assert_eq!(y, 20);
     }
 
     #[test]

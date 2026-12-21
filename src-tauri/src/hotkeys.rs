@@ -84,7 +84,12 @@ fn hotkey_loop(
         let _ = PeekMessageW(&mut warmup, None, 0, 0, PM_NOREMOVE);
         let _ = ready.send(GetCurrentThreadId());
         let mut current = initial;
-        let _ = register_both(&current);
+        if let Err(err) = register_both(&current) {
+            let _ = app.emit(
+                "toast",
+                format!("Shortcut was not registered: {err}"),
+            );
+        }
         loop {
             let mut message = MSG::default();
             if !GetMessageW(&mut message, None, 0, 0).as_bool() {

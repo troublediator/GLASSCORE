@@ -193,6 +193,81 @@ pub fn probe() -> AudioSnapshot {
     read_snapshot()
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MasterVolume {
+    pub command: String,
+    pub available: bool,
+    pub volume: Option<f32>,
+    pub muted: Option<bool>,
+    pub device_id: Option<String>,
+    pub detail: String,
+}
+
+pub fn get_volume() -> MasterVolume {
+    ensure_com();
+    let snap = read_snapshot();
+    let available = snap.output_volume.is_some();
+    MasterVolume {
+        command: "get_volume".into(),
+        available,
+        volume: snap.output_volume,
+        muted: snap.output_muted,
+        device_id: snap.default_output_id,
+        detail: if available {
+            String::new()
+        } else if snap.detail.is_empty() {
+            "No default playback device is available.".into()
+        } else {
+            snap.detail
+        },
+    }
+}
+
+pub fn set_volume_and_read(volume: f32) -> MasterVolume {
+    ensure_com();
+    if let Err(err) = finite_unit(volume) {
+        return MasterVolume {
+            command: "get_volume".into(),
+            available: false,
+            volume: None,
+            muted: None,
+            device_id: None,
+            detail: err,
+        };
+    }
+    let before = read_snapshot();
+    let Some(id) = before.default_output_id.clone() else {
+        return MasterVolume {
+            command: "get_volume".into(),
+            available: false,
+            volume: None,
+            muted: None,
+            device_id: None,
+            detail: if before.detail.is_empty() {
+                "No default playback device is available.".into()
+            } else {
+                before.detail
+            },
+        };
+    };
+    if let Err(err) = set_endpoint_volume(&id, volume) {
+        return MasterVolume {
+            command: "get_volume".into(),
+            available: false,
+            volume: None,
+            muted: None,
+            device_id: Some(id),
+            detail: err,
+        };
+    }
+    let after = get_volume();
+    MasterVolume {
+        detail: format!("Requested {volume:.3}. get_volume read the endpoint again."),
+        ..after
+    }
+}
+
 fn ensure_com() {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);

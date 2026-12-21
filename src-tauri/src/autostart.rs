@@ -32,3 +32,33 @@ fn quote_path(path: &Path) -> String {
     format!("\"{text}\" --autostart")
 }
 
+fn read_value() -> Result<Option<String>, String> {
+    let key = run_key()?;
+    match key.get_value::<String, _>(VALUE_NAME) {
+        Ok(value) => Ok(Some(value)),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn startup_value_roundtrips_and_is_restored() {
+        let previous = read_value().expect("startup key can be read");
+        set_enabled(true).expect("startup can be enabled");
+        let written = read_value().expect("startup key can be read").expect("value written");
+        assert!(written.contains("--autostart"), "{written}");
+        set_enabled(false).expect("startup can be disabled");
+        assert_eq!(read_value().expect("startup key can be read"), None);
+        if let Some(previous) = previous {
+            run_key()
+                .expect("startup key")
+                .set_value(VALUE_NAME, &previous)
+                .expect("restore previous startup value");
+        }
+    }
+}
+

@@ -4,9 +4,12 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Gdi::ScreenToClient;
-use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetCursorPos, GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW,
+    WS_EX_TOOLWINDOW,
+};
 
-use crate::pure::{anchor_on_screen, default_island_position, ScreenRect};
+use crate::pure::{clamp_island_origin, default_island_position, ScreenRect};
 use crate::settings;
 use crate::state::{AppState, HitRect};
 use crate::util::lock;
@@ -20,24 +23,42 @@ pub fn place(app: &AppHandle) {
     let size = window.outer_size().unwrap_or(tauri::PhysicalSize::new(480, 380));
     let width = size.width as i32;
     let monitors = window.available_monitors().unwrap_or_default();
-    let rects = monitors
-        .iter()
-        .map(|monitor| {
-            let position = monitor.position();
-            let monitor_size = monitor.size();
-            ScreenRect {
-                x: position.x,
-                y: position.y,
-                w: monitor_size.width as i32,
-                h: monitor_size.height as i32,
-            }
-        })
-        .collect::<Vec<_>>();
+    let rects = work_areas(&monitors);
+    let height = size.height as i32;
     let (x, y) = match (saved.island.x, saved.island.y) {
-        (Some(x), Some(y)) if anchor_on_screen(x, y, width, &rects) => (x, y),
+        (Some(x), Some(y)) => clamp_island_origin(x, y, width, height, &rects),
         _ => fallback_position(&window, width),
     };
     let _ = window.set_position(PhysicalPosition::new(x, y));
+    mark_tool_window(&window);
+}
+
+fn work_areas(monitors: &[tauri::Monitor]) -> Vec<ScreenRect> {
+    monitors
+        .iter()
+        .map(|monitor| {
+            let area = monitor.work_area();
+            ScreenRect {
+                x: area.position.x,
+                y: area.position.y,
+                w: area.size.width as i32,
+                h: area.size.height as i32,
+            }
+        })
+        .filter(|area| area.w > 0 && area.h > 0)
+        .collect()
+}
+
+fn mark_tool_window(window: &WebviewWindow) {
+    let Ok(foreign) = window.hwnd() else {
+        return;
+    };
+    let hwnd = windows::Win32::Foundation::HWND(foreign.0 as *mut std::ffi::c_void);
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let next = (style & !(WS_EX_APPWINDOW.0 as isize)) | (WS_EX_TOOLWINDOW.0 as isize);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
+    }
 }
 
 pub fn reset(app: &AppHandle) -> Result<(), String> {
@@ -60,15 +81,14 @@ fn fallback_position(window: &WebviewWindow, width: i32) -> (i32, i32) {
     let Ok(Some(monitor)) = window.primary_monitor() else {
         return (80, 24);
     };
-    let position = monitor.position();
-    let size = monitor.size();
+    let area = monitor.work_area();
     let margin = (16.0 * monitor.scale_factor()) as i32;
     default_island_position(
         ScreenRect {
-            x: position.x,
-            y: position.y,
-            w: size.width as i32,
-            h: size.height as i32,
+            x: area.position.x,
+            y: area.position.y,
+            w: area.size.width as i32,
+            h: area.size.height as i32,
         },
         width,
         margin,
@@ -96,10 +116,8 @@ pub fn spawn(app: AppHandle) {
                 flush_position(&state);
                 let click_through = lock(&state.settings).island.click_through;
                 let rect = *lock(&state.hit_rect);
-                let should_ignore = if !click_through {
+                let should_ignore = if !click_through || !rect.ready || rect.width < 2.0 || rect.height < 2.0 {
                     false
-                } else if !rect.ready || rect.width < 2.0 || rect.height < 2.0 {
-                    true
                 } else {
                     !cursor_over(&window, rect, !ignoring)
                 };

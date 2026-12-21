@@ -32,6 +32,9 @@ pub fn run() {
         }
         return;
     }
+    if let Some(code) = volume_cli() {
+        std::process::exit(code);
+    }
     if !single_instance::claim() {
         std::process::exit(0);
     }
@@ -113,6 +116,44 @@ fn self_check_path() -> Option<std::path::PathBuf> {
         }
     }
     None
+}
+
+fn volume_cli() -> Option<i32> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--get-volume" => {
+                let path = args.get(index + 1)?;
+                let report = audio::get_volume();
+                return Some(write_json(path, &report));
+            }
+            "--set-volume" => {
+                let level = args.get(index + 1)?.parse::<f32>().ok()?;
+                let path = args.get(index + 2)?;
+                let report = audio::set_volume_and_read(level);
+                return Some(write_json(path, &report));
+            }
+            _ => index += 1,
+        }
+    }
+    None
+}
+
+fn write_json(path: &str, value: &impl serde::Serialize) -> i32 {
+    match serde_json::to_string_pretty(value) {
+        Ok(text) => match fs::write(path, text + "\n") {
+            Ok(()) => 0,
+            Err(err) => {
+                eprintln!("{err}");
+                1
+            }
+        },
+        Err(err) => {
+            eprintln!("{err}");
+            1
+        }
+    }
 }
 
 fn write_self_check(path: &std::path::Path) -> Result<(), String> {
