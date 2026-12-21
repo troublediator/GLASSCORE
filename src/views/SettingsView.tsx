@@ -1,0 +1,224 @@
+import { useEffect, useState } from "react";
+import { Slider } from "../components/Slider";
+import { Toggle } from "../components/Toggle";
+import { REPO_URL } from "../lib/defaults";
+import { useDesktop } from "../lib/bridge";
+import type { Settings, ThemeName } from "../lib/types";
+import { validateSettings } from "../lib/validate";
+
+const THEMES: ThemeName[] = ["dark", "light", "pure", "midnight", "system"];
+
+type Section = "general" | "appearance" | "island" | "audio" | "performance" | "notifications" | "shortcuts" | "about";
+
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: "general", label: "General" },
+  { id: "appearance", label: "Appearance" },
+  { id: "island", label: "Island" },
+  { id: "audio", label: "Audio" },
+  { id: "performance", label: "Performance" },
+  { id: "notifications", label: "Notifications" },
+  { id: "shortcuts", label: "Shortcuts" },
+  { id: "about", label: "About" },
+];
+
+export function SettingsView() {
+  const desktop = useDesktop();
+  const [section, setSection] = useState<Section>("general");
+  const [draftShortcuts, setDraftShortcuts] = useState(desktop.settings.shortcuts);
+  const [formError, setFormError] = useState<string | null>(null);
+  const settings = desktop.settings;
+
+  useEffect(() => {
+    setDraftShortcuts(settings.shortcuts);
+  }, [settings.shortcuts.toggleIsland, settings.shortcuts.openCenter]);
+
+  const save = async (next: Settings) => {
+    const problem = validateSettings(next);
+    if (problem) throw new Error(problem);
+    await desktop.saveSettings(next);
+  };
+
+  const patch = (recipe: (current: Settings) => Settings) => {
+    const next = recipe(settings);
+    setFormError(null);
+    void save(next).catch((error: unknown) => {
+      setFormError(error instanceof Error ? error.message : "Could not save settings.");
+    });
+  };
+
+  return (
+    <>
+      <header className="page-head">
+        <h1>Settings</h1>
+        <p>Stored on this PC and restored the next time GLASSCORE starts.</p>
+      </header>
+      {formError ? <p className="note">{formError}</p> : null}
+      <div className="seg" role="tablist" aria-label="Settings sections">
+        {SECTIONS.map((item) => (
+          <button key={item.id} type="button" role="tab" aria-pressed={section === item.id} onClick={() => setSection(item.id)}>
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {section === "general" ? (
+        <section>
+          <Toggle
+            label="Start with Windows"
+            description="Adds a current-user startup entry. No administrator prompt."
+            checked={settings.general.startWithWindows}
+            onChange={(checked) => patch((current) => ({ ...current, general: { ...current.general, startWithWindows: checked } }))}
+          />
+          <Toggle
+            label="Start minimized"
+            description="Opens the island only. The control center stays in the tray."
+            checked={settings.general.startMinimized}
+            onChange={(checked) => patch((current) => ({ ...current, general: { ...current.general, startMinimized: checked } }))}
+          />
+          <p className="note">Closing the window hides GLASSCORE. Quit from the tray.</p>
+        </section>
+      ) : null}
+      {section === "appearance" ? (
+        <section className="stack">
+          <div className="seg" aria-label="Theme">
+            {THEMES.map((theme) => (
+              <button key={theme} type="button" aria-pressed={settings.theme === theme} onClick={() => patch((current) => ({ ...current, theme }))}>
+                {theme}
+              </button>
+            ))}
+          </div>
+          <Slider
+            label="Glass"
+            min={45}
+            max={92}
+            value={Math.round(settings.appearance.opacity * 100)}
+            display={`${Math.round(settings.appearance.opacity * 100)}%`}
+            onChange={(next) => {
+              const opacity = next / 100;
+              void desktop.saveSettings({ ...settings, appearance: { ...settings.appearance, opacity } }).catch(() => undefined);
+            }}
+          />
+          <Toggle
+            label="Reduce motion"
+            checked={settings.appearance.reducedMotion}
+            onChange={(checked) => patch((current) => ({ ...current, appearance: { ...current.appearance, reducedMotion: checked } }))}
+          />
+        </section>
+      ) : null}
+      {section === "island" ? (
+        <section>
+          <Toggle
+            label="Show the island"
+            checked={settings.island.enabled}
+            onChange={(checked) => patch((current) => ({ ...current, island: { ...current.island, enabled: checked } }))}
+          />
+          <Toggle
+            label="Open expanded"
+            checked={settings.island.startExpanded}
+            onChange={(checked) => patch((current) => ({ ...current, island: { ...current.island, startExpanded: checked } }))}
+          />
+          <Toggle
+            label="Click through empty glass"
+            description="Clicks outside the island fall through to the desktop."
+            checked={settings.island.clickThrough}
+            onChange={(checked) => patch((current) => ({ ...current, island: { ...current.island, clickThrough: checked } }))}
+          />
+          <button type="button" className="text-btn" onClick={() => void desktop.resetIsland()}>
+            Reset position
+          </button>
+        </section>
+      ) : null}
+      {section === "audio" ? (
+        <Toggle
+          label="Show system sounds"
+          description="Include the Windows system-sounds session in the app list."
+          checked={settings.audio.showSystemSounds}
+          onChange={(checked) => patch((current) => ({ ...current, audio: { showSystemSounds: checked } }))}
+        />
+      ) : null}
+      {section === "performance" ? (
+        <section className="stack">
+          <label className="field">
+            Active interval (ms)
+            <input
+              type="number"
+              min={500}
+              max={5000}
+              value={settings.performance.activeMs}
+              onChange={(event) =>
+                patch((current) => ({
+                  ...current,
+                  performance: { ...current.performance, activeMs: Number(event.target.value) },
+                }))
+              }
+            />
+          </label>
+          <label className="field">
+            Quiet interval (ms)
+            <input
+              type="number"
+              min={1000}
+              max={30000}
+              value={settings.performance.compactMs}
+              onChange={(event) =>
+                patch((current) => ({
+                  ...current,
+                  performance: { ...current.performance, compactMs: Number(event.target.value) },
+                }))
+              }
+            />
+          </label>
+          <Toggle
+            label="List busy processes"
+            description="Only while the performance page is open."
+            checked={settings.performance.showProcesses}
+            onChange={(checked) => patch((current) => ({ ...current, performance: { ...current.performance, showProcesses: checked } }))}
+          />
+        </section>
+      ) : null}
+      {section === "notifications" ? (
+        <Toggle
+          label="Keep an event log"
+          description="Records GLASSCORE events on this PC. It does not read Windows notification center."
+          checked={settings.notifications.enabled}
+          onChange={(checked) => patch((current) => ({ ...current, notifications: { enabled: checked } }))}
+        />
+      ) : null}
+      {section === "shortcuts" ? (
+        <section className="stack">
+          <label className="field">
+            Toggle island
+            <input value={draftShortcuts.toggleIsland} onChange={(event) => setDraftShortcuts({ ...draftShortcuts, toggleIsland: event.target.value })} />
+          </label>
+          <label className="field">
+            Open control center
+            <input value={draftShortcuts.openCenter} onChange={(event) => setDraftShortcuts({ ...draftShortcuts, openCenter: event.target.value })} />
+          </label>
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => patch((current) => ({ ...current, shortcuts: draftShortcuts }))}
+          >
+            Save shortcuts
+          </button>
+          <p className="note">Use Ctrl, Alt, Shift, or Super with a letter, number, or F1–F12.</p>
+        </section>
+      ) : null}
+      {section === "about" ? (
+        <section className="stack">
+          <p>GLASSCORE {desktop.about?.version ?? "0.9.0"}</p>
+          <p className="note">{desktop.about?.os ?? "Windows"} · {desktop.about?.arch ?? ""}</p>
+          <p className="note">Settings: {desktop.about?.configDir ?? "Available in the desktop app"}</p>
+          <p className="note">Log: {desktop.about?.logPath ?? "Available in the desktop app"}</p>
+          <p className="note">No telemetry. No account. MIT license.</p>
+          <p>
+            <a href={desktop.about?.repo ?? REPO_URL}>{desktop.about?.repo ?? REPO_URL}</a>
+          </p>
+          <div className="actions">
+            <button type="button" className="text-btn" onClick={() => void desktop.restart()}>Restart</button>
+            <button type="button" className="text-btn" onClick={() => void desktop.quit()}>Quit</button>
+          </div>
+        </section>
+      ) : null}
+    </>
+  );
+}

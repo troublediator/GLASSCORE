@@ -1,0 +1,60 @@
+import { invoke } from "@tauri-apps/api/core";
+import type {
+  AboutInfo,
+  AppEvent,
+  AudioPeaks,
+  AudioSnapshot,
+  BrightnessReport,
+  HitRect,
+  MediaSnapshot,
+  Settings,
+  UiReady,
+} from "./types";
+import { isTauri } from "./tauri";
+
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  if (!isTauri()) {
+    throw new Error("GLASSCORE is not connected to the Windows desktop bridge.");
+  }
+  return invoke<T>(command, args);
+}
+
+export const api = {
+  settingsGet: () => call<Settings>("settings_get"),
+  settingsSet: (settings: Settings) => call<Settings>("settings_set", { settings }),
+  uiReady: () => call<UiReady>("ui_ready"),
+  audioSnapshot: () => call<AudioSnapshot>("audio_snapshot"),
+  audioPeaks: () => call<AudioPeaks>("audio_peaks"),
+  audioSetVolume: (deviceId: string, volume: number) =>
+    call<void>("audio_set_volume", { deviceId, volume }),
+  audioSetMute: (deviceId: string, muted: boolean) =>
+    call<void>("audio_set_mute", { deviceId, muted }),
+  audioSetSessionVolume: (sessionId: string, volume: number) =>
+    call<void>("audio_set_session_volume", { sessionId, volume }),
+  audioSetSessionMute: (sessionId: string, muted: boolean) =>
+    call<void>("audio_set_session_mute", { sessionId, muted }),
+  mediaSnapshot: () => call<MediaSnapshot>("media_snapshot"),
+  mediaTransport: (command: string, sessionId?: string) =>
+    call<MediaSnapshot>("media_transport", { command, sessionId: sessionId ?? null }),
+  mediaSeek: (sessionId: string, positionMs: number) =>
+    call<void>("media_seek", { sessionId, positionMs }),
+  mediaSelect: (sessionId: string) => call<MediaSnapshot>("media_select", { sessionId }),
+  brightnessList: () => call<BrightnessReport>("brightness_list"),
+  brightnessSet: (monitorId: string, percent: number) =>
+    call<BrightnessReport>("brightness_set", { monitorId, percent }),
+  setViewFlags: (flags: { performanceOpen?: boolean; islandExpanded?: boolean }) =>
+    call<void>("set_view_flags", { flags }),
+  islandSetHitRect: (rect: HitRect) => call<void>("island_set_hit_rect", { rect }),
+  islandResetPosition: () => call<void>("island_reset_position"),
+  islandToggle: () => call<boolean>("island_toggle"),
+  notificationsList: () => call<AppEvent[]>("notifications_list"),
+  notificationsClear: () => call<AppEvent[]>("notifications_clear"),
+  systemOpen: (target: "sound" | "display" | "volumeMixer" | "taskManager") =>
+    call<void>("system_open", { target }),
+  systemLock: () => call<void>("system_lock"),
+  windowMinimize: () => call<void>("window_minimize"),
+  windowHide: () => call<void>("window_hide"),
+  appRestart: () => call<void>("app_restart"),
+  appQuit: () => call<void>("app_quit"),
+  aboutInfo: () => call<AboutInfo>("about_info"),
+};

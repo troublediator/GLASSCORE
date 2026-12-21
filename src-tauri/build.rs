@@ -1,0 +1,35 @@
+fn main() {
+    let attributes = tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "about_info",
+            "app_quit",
+            "app_restart",
+            "audio_peaks",
+            "audio_set_mute",
+            "audio_set_session_mute",
+            "audio_set_session_volume",
+            "audio_set_volume",
+            "audio_snapshot",
+            "brightness_list",
+            "brightness_set",
+            "island_reset_position",
+            "island_set_hit_rect",
+            "island_toggle",
+            "media_seek",
+            "media_select",
+            "media_snapshot",
+            "media_transport",
+            "notifications_clear",
+            "notifications_list",
+            "set_view_flags",
+            "settings_get",
+            "settings_set",
+            "system_lock",
+            "system_open",
+            "ui_ready",
+            "window_hide",
+            "window_minimize",
+        ]),
+    );
+    tauri_build::try_build(attributes).expect("failed to run tauri-build");
+}
