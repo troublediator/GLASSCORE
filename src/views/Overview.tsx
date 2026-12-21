@@ -49,7 +49,7 @@ export function Overview() {
           label="Volume"
           value={volume == null ? 0 : Math.round(volume * 100)}
           disabled={!outputId || volume == null}
-          display={muted ? "Muted" : volume == null ? "—" : `${Math.round(volume * 100)}`}
+          display={volume == null ? "—" : muted ? "Muted" : `${Math.round(volume * 100)}`}
           onChange={(next) => {
             if (outputId) void desktop.setVolume(outputId, next / 100);
           }}

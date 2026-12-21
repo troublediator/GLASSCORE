@@ -86,7 +86,13 @@ export function Island() {
               label="Volume"
               value={desktop.audio?.outputVolume == null ? 0 : Math.round(desktop.audio.outputVolume * 100)}
               disabled={!outputId || desktop.audio?.outputVolume == null}
-              display={desktop.audio?.outputMuted ? "Muted" : undefined}
+              display={
+                desktop.audio?.outputVolume == null
+                  ? "—"
+                  : desktop.audio?.outputMuted
+                    ? "Muted"
+                    : undefined
+              }
               onChange={(next) => {
                 if (outputId) void desktop.setVolume(outputId, next / 100);
               }}
