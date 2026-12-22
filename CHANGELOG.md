@@ -13,3 +13,9 @@ First installable GLASSCORE build.
 - Performance counters that slow down when the windows are hidden
 - Tray menu, close-to-tray, current-user startup, and global shortcuts
 - Current-user NSIS installer
+- Media session ids stay with the player, and album art survives polls that omit it
+- Settings saves keep the island position, accept a UTF-8 BOM, and apply one edit at a time
+- Brightness can be checked again after a display stops answering
+- Performance history includes upload, and a long gap starts a new series
+- A drag ends click-through pause when the mouse button is up, even if the pointer release is missed
+- A missing tray icon does not trap the process

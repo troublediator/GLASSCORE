@@ -29,7 +29,7 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 - Performance history keeps an upload graph. A gap longer than six seconds starts a new series. Sampling still stops when both windows are hidden, and a compact island stays on the slower interval
 - Dragging the island pauses click-through until the primary button is up, including when the webview never receives the pointer release
 - A missing tray icon no longer aborts startup. Closing a window quits only when the tray is absent, so the app is not trapped with no way out
-- A shortcut that fails to register is written to the event log
+- A shortcut that fails to register is written to the event log and shown as a toast. Showing the island from the shortcut also focuses it
 
 ## Residual
 

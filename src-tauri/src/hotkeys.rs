@@ -86,6 +86,7 @@ fn hotkey_loop(
         let mut current = initial;
         if let Err(err) = register_both(&current) {
             crate::notifications::record(&app, "warn", "Shortcut not registered", &err);
+            let _ = app.emit("toast", format!("Shortcut was not registered: {err}"));
         }
         loop {
             let mut message = MSG::default();
@@ -161,6 +162,7 @@ fn toggle_island(app: &AppHandle, enabled: &AtomicBool) {
         let _ = window.hide();
     } else {
         let _ = window.show();
+        let _ = window.set_focus();
     }
 }
 
