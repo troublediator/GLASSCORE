@@ -10,7 +10,7 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 
 - Frontend typecheck, 12 Vitest tests, ESLint
 - `cargo test`: 18 passed, including live probes
-- Release build and NSIS bundle. `release/GLASSCORE-setup.exe` and `installer/GLASSCORE-setup.exe` are 2,566,195 bytes
+- Release build and NSIS bundle. `release/GLASSCORE-setup.exe` and `installer/GLASSCORE-setup.exe` are 2,554,762 bytes
 - Release process stays running, writes `settings.json`, stores an island position, and logs startup
 - Self-check on this VM: real CPU and RAM; audio, media, DDC, GPU counters, and ACPI temperatures reported as unavailable rather than invented
 
