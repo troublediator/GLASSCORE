@@ -4,9 +4,7 @@ use std::time::Duration;
 use windows::core::w;
 use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS};
 use windows::Win32::System::Threading::CreateMutexW;
-use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
-};
+use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
 
 pub fn claim() -> bool {
     unsafe {
@@ -32,14 +30,7 @@ fn focus_existing() {
     for _ in 0..20 {
         let found = unsafe { FindWindowW(None, w!("GLASSCORE")) };
         if let Ok(hwnd) = found {
-            unsafe {
-                if IsIconic(hwnd).as_bool() {
-                    let _ = ShowWindow(hwnd, SW_RESTORE);
-                } else {
-                    let _ = ShowWindow(hwnd, SW_SHOW);
-                }
-                let _ = SetForegroundWindow(hwnd);
-            }
+            crate::focus::force_foreground(hwnd);
             return;
         }
         thread::sleep(Duration::from_millis(100));

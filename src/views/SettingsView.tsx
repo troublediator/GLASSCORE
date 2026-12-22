@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Slider } from "../components/Slider";
 import { Toggle } from "../components/Toggle";
-import { REPO_URL } from "../lib/defaults";
+import { defaultSettings, REPO_URL } from "../lib/defaults";
 import { useDesktop } from "../lib/bridge";
 import type { Settings, ThemeName } from "../lib/types";
 import { validateSettings } from "../lib/validate";
@@ -115,7 +115,20 @@ export function SettingsView() {
             checked={settings.general.startMinimized}
             onChange={(checked) => patch((current) => ({ ...current, general: { ...current.general, startMinimized: checked } }))}
           />
-          <p className="note">Closing the window hides GLASSCORE. Quit from the tray.</p>
+          <p className="note">Closing the window hides GLASSCORE when the tray icon is present. Without a tray icon, closing quits.</p>
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() =>
+              patch((current) => ({
+                ...defaultSettings,
+                island: { ...defaultSettings.island, x: current.island.x, y: current.island.y },
+              }))
+            }
+          >
+            Restore defaults
+          </button>
+          <p className="note">Factory settings, except the island stays where you left it.</p>
         </section>
       ) : null}
       {section === "appearance" ? (
@@ -166,6 +179,7 @@ export function SettingsView() {
           <button type="button" className="text-btn" onClick={() => void desktop.resetIsland()}>
             Reset position
           </button>
+          <p className="note">Dragging the island saves its place. Reset puts it back on the nearest work area.</p>
         </section>
       ) : null}
       {section === "audio" ? (
@@ -220,11 +234,23 @@ export function SettingsView() {
         <section className="stack">
           <label className="field">
             Toggle island
-            <input value={draftShortcuts.toggleIsland} onChange={(event) => setDraftShortcuts({ ...draftShortcuts, toggleIsland: event.target.value })} />
+            <input
+              value={draftShortcuts.toggleIsland}
+              onChange={(event) => setDraftShortcuts({ ...draftShortcuts, toggleIsland: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") patch((current) => ({ ...current, shortcuts: draftShortcuts }));
+              }}
+            />
           </label>
           <label className="field">
             Open control center
-            <input value={draftShortcuts.openCenter} onChange={(event) => setDraftShortcuts({ ...draftShortcuts, openCenter: event.target.value })} />
+            <input
+              value={draftShortcuts.openCenter}
+              onChange={(event) => setDraftShortcuts({ ...draftShortcuts, openCenter: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") patch((current) => ({ ...current, shortcuts: draftShortcuts }));
+              }}
+            />
           </label>
           <button
             type="button"

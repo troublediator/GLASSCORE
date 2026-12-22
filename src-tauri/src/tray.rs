@@ -58,9 +58,7 @@ fn show_main(app: &AppHandle, page: &str) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
-    let _ = window.show();
-    let _ = window.unminimize();
-    let _ = window.set_focus();
+    crate::focus::reveal(&window);
     let _ = app.emit("navigate", page);
 }
 
@@ -71,6 +69,6 @@ fn toggle_island(app: &AppHandle) {
     if window.is_visible().unwrap_or(false) {
         let _ = window.hide();
     } else {
-        let _ = window.show();
+        crate::focus::reveal(&window);
     }
 }

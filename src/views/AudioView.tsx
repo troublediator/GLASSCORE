@@ -34,6 +34,13 @@ export function AudioView() {
         <h1>Audio</h1>
         <p>Master output, microphone, and per-app sessions on the default playback device.</p>
       </header>
+      {devices.length === 0 ? (
+        <div className="empty">
+          <p>{desktop.audio?.detail || "Windows did not return an audio endpoint."}</p>
+          <p className="note">Volume stays unavailable until a playback device is present. Levels are not shown as zero.</p>
+        </div>
+      ) : (
+        <>
       {desktop.audio?.detail ? <p className="note">{desktop.audio.detail}</p> : null}
       <div className="split">
         <Level title="Output" value={peaks?.output ?? null} detail={desktop.audio?.outputVolume == null ? "No default playback device." : "Default console device"} />
@@ -41,7 +48,6 @@ export function AudioView() {
       </div>
       <section className="stack">
         <h2>Devices</h2>
-        {devices.length === 0 ? <p className="note">No audio endpoints were returned.</p> : null}
         {devices.map((device) => (
           <article key={device.id} className="device">
             <div className="meta">
@@ -99,6 +105,8 @@ export function AudioView() {
           </article>
         ))}
       </section>
+        </>
+      )}
     </>
   );
 }

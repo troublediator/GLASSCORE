@@ -265,8 +265,13 @@ fn window_minimize(window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn window_hide(window: WebviewWindow) -> Result<(), String> {
-    window.hide().map_err(|err| err.to_string())
+fn window_hide(app: AppHandle, window: WebviewWindow, state: State<AppState>) -> Result<(), String> {
+    if state.tray_ready.load(std::sync::atomic::Ordering::Relaxed) {
+        window.hide().map_err(|err| err.to_string())
+    } else {
+        app.exit(0);
+        Ok(())
+    }
 }
 
 #[tauri::command]

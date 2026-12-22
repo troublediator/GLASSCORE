@@ -9,8 +9,9 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 ## Verified
 
 - Frontend typecheck, 12 Vitest tests, ESLint
-- `cargo test`: 18 passed, including live probes
-- Release build and NSIS bundle. `release/GLASSCORE-setup.exe` and `installer/GLASSCORE-setup.exe` are 2,554,762 bytes
+- `cargo test`: 20 passed, including live probes and a real shortcut registration
+- Release build and NSIS bundle. `release/GLASSCORE-setup.exe` and `installer/GLASSCORE-setup.exe` are 2,559,534 bytes
+- A second launch of the release build restored a hidden main window and made it the foreground window
 - Release process stays running, writes `settings.json`, stores an island position, and logs startup
 - Self-check on this VM: real CPU and RAM; audio, media, DDC, GPU counters, and ACPI temperatures reported as unavailable rather than invented
 
@@ -30,9 +31,13 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 - Dragging the island pauses click-through until the primary button is up, including when the webview never receives the pointer release
 - A missing tray icon no longer aborts startup. Closing a window quits only when the tray is absent, so the app is not trapped with no way out
 - A shortcut that fails to register is written to the event log and shown as a toast. Showing the island from the shortcut also focuses it
+- Windows accepts Ctrl+Alt+Shift+F12, rejects a second claim of those keys, and a failed second shortcut releases the first. The keys themselves were not pressed
+- A second launch brings the existing window forward instead of only calling the foreground API
+- Tray and shortcut show paths use that same reveal. Hiding a window quits when the tray icon is missing
+- Audio with no endpoint uses an empty state instead of an empty mixer. Notifications say when recording is off. Settings can restore factory values without moving the island
 
 ## Residual
 
-- The shortcut keys were not pressed by hand
+- The shortcut keys were not pressed by hand. Registration, conflict, and release were tested
 - Default audio device changes still open Windows Settings
 - The installer is unsigned

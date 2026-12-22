@@ -161,8 +161,7 @@ fn toggle_island(app: &AppHandle, enabled: &AtomicBool) {
     if window.is_visible().unwrap_or(false) {
         let _ = window.hide();
     } else {
-        let _ = window.show();
-        let _ = window.set_focus();
+        crate::focus::reveal(&window);
     }
 }
 
@@ -170,8 +169,58 @@ fn show_center(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
-    let _ = window.show();
-    let _ = window.unminimize();
-    let _ = window.set_focus();
+    crate::focus::reveal(&window);
     let _ = app.emit("navigate", "overview");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    static HOTKEYS: Mutex<()> = Mutex::new(());
+
+    struct Released(i32);
+
+    impl Drop for Released {
+        fn drop(&mut self) {
+            unsafe {
+                let _ = UnregisterHotKey(None, self.0);
+            }
+        }
+    }
+
+    #[test]
+    fn windows_accepts_a_shortcut_and_rejects_a_second_claim() {
+        let _guard = HOTKEYS.lock().expect("hotkey test lock");
+        let first = register(81, "Ctrl+Alt+Shift+F12").expect("Windows accepts a free shortcut");
+        let _release = Released(81);
+        let _ = first;
+        let second = register(82, "Ctrl+Alt+Shift+F12");
+        if second.is_ok() {
+            unsafe {
+                let _ = UnregisterHotKey(None, 82);
+            }
+        }
+        assert!(second.is_err(), "the same keys cannot be registered twice");
+        let message = second.unwrap_err();
+        assert!(message.contains("F12"), "{message}");
+    }
+
+    #[test]
+    fn a_rejected_second_shortcut_releases_the_first() {
+        let _guard = HOTKEYS.lock().expect("hotkey test lock");
+        let held = register(83, "Ctrl+Alt+Shift+F10").expect("placeholder shortcut");
+        let _release_held = Released(83);
+        let _ = held;
+        let shortcuts = Shortcuts {
+            toggle_island: "Ctrl+Alt+Shift+F9".into(),
+            open_center: "Ctrl+Alt+Shift+F10".into(),
+        };
+        let err = register_both(&shortcuts).expect_err("the second shortcut is already taken");
+        assert!(err.contains("F10"), "{err}");
+        let recovered = register(84, "Ctrl+Alt+Shift+F9").expect("the first shortcut was released");
+        let _release_recovered = Released(84);
+        let _ = recovered;
+    }
 }

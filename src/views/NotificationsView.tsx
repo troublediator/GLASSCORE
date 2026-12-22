@@ -17,7 +17,13 @@ export function NotificationsView() {
           Clear
         </button>
       </div>
-      {desktop.events.length === 0 ? <div className="empty">No events yet.</div> : null}
+      {desktop.events.length === 0 ? (
+        <div className="empty">
+          {desktop.settings.notifications.enabled
+            ? "No events yet."
+            : "Recording is off. New events are not stored."}
+        </div>
+      ) : null}
       <div className="stack">
         {desktop.events.map((event) => (
           <article key={event.id} className="block">

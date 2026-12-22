@@ -2,6 +2,7 @@ mod audio;
 mod autostart;
 mod brightness;
 mod commands;
+mod focus;
 mod hotkeys;
 mod island;
 mod logutil;

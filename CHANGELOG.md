@@ -18,4 +18,6 @@ First installable GLASSCORE build.
 - Brightness can be checked again after a display stops answering
 - Performance history includes upload, and a long gap starts a new series
 - A drag ends click-through pause when the mouse button is up, even if the pointer release is missed
-- A missing tray icon does not trap the process
+- A missing tray icon does not trap the process. Hiding a window quits in that case
+- A second launch brings the existing window forward
+- Settings can be restored without moving the island
