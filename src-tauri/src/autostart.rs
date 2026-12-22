@@ -32,6 +32,7 @@ fn quote_path(path: &Path) -> String {
     format!("\"{text}\" --autostart")
 }
 
+#[cfg(test)]
 fn read_value() -> Result<Option<String>, String> {
     let key = run_key()?;
     match key.get_value::<String, _>(VALUE_NAME) {

@@ -2,7 +2,7 @@
 
 22 December 2026, Europe/Moscow. Version 0.9.0.
 
-GLASSCORE is an installable Tauri 2 app: a frameless control center and a floating island. The installer is `release/GLASSCORE-setup.exe` and `installer/GLASSCORE-setup.exe` (NSIS, current user, about 2.4 MB). The release binary is `src-tauri/target/release/GLASSCORE.exe`.
+GLASSCORE is an installable Tauri 2 app: a frameless control center and a floating island. The installer is `release/GLASSCORE-setup.exe` and `installer/GLASSCORE-setup.exe` (NSIS, current user, 2,566,195 bytes). The release binary is `src-tauri/target/release/GLASSCORE.exe`.
 
 ## What was run
 

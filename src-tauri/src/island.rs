@@ -4,6 +4,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Gdi::ScreenToClient;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW,
     WS_EX_TOOLWINDOW,
@@ -116,7 +117,11 @@ pub fn spawn(app: AppHandle) {
                 flush_position(&state);
                 let click_through = lock(&state.settings).island.click_through;
                 let rect = *lock(&state.hit_rect);
-                let dragging = state.island_dragging.load(std::sync::atomic::Ordering::Relaxed);
+                let mut dragging = state.island_dragging.load(std::sync::atomic::Ordering::Relaxed);
+                if dragging && !primary_button_down() {
+                    state.island_dragging.store(false, std::sync::atomic::Ordering::Relaxed);
+                    dragging = false;
+                }
                 let should_ignore = if dragging || !click_through || !rect.ready || rect.width < 2.0 || rect.height < 2.0 {
                     false
                 } else {
@@ -152,6 +157,10 @@ fn flush_position(state: &AppState) {
     drop(settings);
     let _ = settings::save_settings(&state.path, &copy);
     *lock(&state.pending_pos) = None;
+}
+
+fn primary_button_down() -> bool {
+    unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 }
 }
 
 fn cursor_over(window: &WebviewWindow, rect: HitRect, inflate: bool) -> bool {

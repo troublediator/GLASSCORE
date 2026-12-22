@@ -10,7 +10,7 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 
 - Frontend typecheck, 12 Vitest tests, ESLint
 - `cargo test`: 18 passed, including live probes
-- Release build and NSIS bundle (about 2.4 MB). The installer from the previous release is still the one in `release/` until this round’s binary is packaged
+- Release build and NSIS bundle. `release/GLASSCORE-setup.exe` and `installer/GLASSCORE-setup.exe` are 2,566,195 bytes
 - Release process stays running, writes `settings.json`, stores an island position, and logs startup
 - Self-check on this VM: real CPU and RAM; audio, media, DDC, GPU counters, and ACPI temperatures reported as unavailable rather than invented
 
@@ -27,7 +27,7 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 - A settings save keeps the island position that the window last stored. A settings file with a UTF-8 BOM still loads. Sample intervals are committed when the field blurs, and out-of-range values are rejected
 - Brightness “Check again” clears the stop flag from a display that hung, and unsupported displays get a shorter explanation
 - Performance history keeps an upload graph. A gap longer than six seconds starts a new series. Sampling still stops when both windows are hidden, and a compact island stays on the slower interval
-- Dragging the island pauses click-through until the pointer is released
+- Dragging the island pauses click-through until the primary button is up, including when the webview never receives the pointer release
 - A missing tray icon no longer aborts startup. Closing a window quits only when the tray is absent, so the app is not trapped with no way out
 - A shortcut that fails to register is written to the event log
 
