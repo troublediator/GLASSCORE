@@ -1,5 +1,5 @@
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Slider } from "../components/Slider";
 import { useDesktop } from "../lib/bridge";
 import { formatDuration } from "../lib/format";
@@ -9,6 +9,9 @@ export function MusicView() {
   const sessions = desktop.media?.sessions ?? [];
   const current = sessions.find((session) => session.id === desktop.media?.currentId) ?? sessions[0];
   const [scrub, setScrub] = useState<number | null>(null);
+  useEffect(() => {
+    setScrub(null);
+  }, [current?.id]);
   const position = scrub ?? current?.positionMs ?? 0;
 
   return (
@@ -17,8 +20,13 @@ export function MusicView() {
         <h1>Music</h1>
         <p>Sessions come from Windows media controls. A player has to publish one.</p>
       </header>
+      {current && desktop.media?.detail ? <p className="note">{desktop.media.detail}</p> : null}
       {!current ? (
-        <div className="empty">{desktop.media?.detail || "Nothing is playing."}</div>
+        <div className="empty">
+          <p>{desktop.media?.detail || "No player has published a session."}</p>
+          <p className="note">Start music or a video in an app that uses Windows media controls. It shows up here when Windows reports it.</p>
+          <button type="button" className="text-btn" onClick={() => void desktop.refreshMedia()}>Check again</button>
+        </div>
       ) : (
         <section className="now">
           {current.art ? <img className="art" src={current.art} alt="" /> : <div className="art-fallback">{(current.title || "?").slice(0, 1)}</div>}
@@ -58,7 +66,7 @@ export function MusicView() {
       )}
       <section className="stack">
         <h2>Sessions</h2>
-        {sessions.length === 0 ? <p className="note">No sessions.</p> : null}
+        {sessions.length === 0 ? <p className="note">No sessions yet.</p> : null}
         {sessions.map((session) => (
           <button
             key={session.id}

@@ -40,11 +40,13 @@ export const api = {
     call<void>("media_seek", { sessionId, positionMs }),
   mediaSelect: (sessionId: string) => call<MediaSnapshot>("media_select", { sessionId }),
   brightnessList: () => call<BrightnessReport>("brightness_list"),
+  brightnessRecheck: () => call<BrightnessReport>("brightness_recheck"),
   brightnessSet: (monitorId: string, percent: number) =>
     call<BrightnessReport>("brightness_set", { monitorId, percent }),
   setViewFlags: (flags: { performanceOpen?: boolean; islandExpanded?: boolean }) =>
     call<void>("set_view_flags", { flags }),
   islandSetHitRect: (rect: HitRect) => call<void>("island_set_hit_rect", { rect }),
+  islandSetDragging: (dragging: boolean) => call<void>("island_set_dragging", { dragging }),
   islandResetPosition: () => call<void>("island_reset_position"),
   islandToggle: () => call<boolean>("island_toggle"),
   notificationsList: () => call<AppEvent[]>("notifications_list"),

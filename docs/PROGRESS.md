@@ -8,9 +8,9 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 
 ## Verified
 
-- Frontend typecheck, 10 Vitest tests, ESLint
-- `cargo test`: 14 passed, including live probes
-- Release build and NSIS bundle (about 2.4 MB)
+- Frontend typecheck, 12 Vitest tests, ESLint
+- `cargo test`: 18 passed, including live probes
+- Release build and NSIS bundle (about 2.4 MB). The installer from the previous release is still the one in `release/` until this round’s binary is packaged
 - Release process stays running, writes `settings.json`, stores an island position, and logs startup
 - Self-check on this VM: real CPU and RAM; audio, media, DDC, GPU counters, and ACPI temperatures reported as unavailable rather than invented
 
@@ -22,12 +22,14 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 
 ## This round
 
-- Island stays clickable until its hit target is known, then clicks outside the card pass through
-- Placement uses each monitor’s work area and the monitor scale, and a saved position is pulled back onto the nearest work area
-- The island window is marked as a tool window so it does not sit in the taskbar app list
-- `--get-volume` and `--set-volume` write a `get_volume` report. With no playback device the report says it is unavailable
-- Startup Run-key round trip is covered by a test that writes, reads, clears, and restores the previous value
-- A failed shortcut registration is surfaced instead of ignored
+- Media session ids stay on app and title. A duplicate pair gets a stable suffix, and transport uses that same id. A poll that omits album art keeps the art already shown
+- Music shows a clearer empty state, marks the selected session, and drops a scrub position when the session changes
+- A settings save keeps the island position that the window last stored. A settings file with a UTF-8 BOM still loads. Sample intervals are committed when the field blurs, and out-of-range values are rejected
+- Brightness “Check again” clears the stop flag from a display that hung, and unsupported displays get a shorter explanation
+- Performance history keeps an upload graph. A gap longer than six seconds starts a new series. Sampling still stops when both windows are hidden, and a compact island stays on the slower interval
+- Dragging the island pauses click-through until the pointer is released
+- A missing tray icon no longer aborts startup. Closing a window quits only when the tray is absent, so the app is not trapped with no way out
+- A shortcut that fails to register is written to the event log
 
 ## Residual
 

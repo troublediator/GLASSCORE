@@ -42,7 +42,7 @@ export function DisplayView() {
           </article>
         ))}
       </div>
-      <button type="button" className="text-btn" onClick={() => void desktop.refreshBrightness()}>
+      <button type="button" className="text-btn" onClick={() => void desktop.refreshBrightness(true)}>
         Check again
       </button>
     </>

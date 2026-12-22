@@ -378,6 +378,8 @@ input[type="range"]::-webkit-slider-thumb {
   padding: 28px 8px;
   color: var(--muted);
 }
+.empty .note { margin-top: 6px; }
+.session[aria-current="true"] { box-shadow: inset 3px 0 0 var(--accent); }
 
 .island-root {
   height: 100%;

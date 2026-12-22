@@ -55,8 +55,10 @@ fn settings_get(state: State<AppState>) -> Settings {
 
 #[tauri::command]
 fn settings_set(app: AppHandle, state: State<AppState>, settings: Settings) -> Result<Settings, String> {
-    let next = settings::prepare_save(settings)?;
+    let mut next = settings::prepare_save(settings)?;
     let current = lock(&state.settings).clone();
+    next.island.x = current.island.x;
+    next.island.y = current.island.y;
     if next.shortcuts != current.shortcuts {
         state.hotkeys.apply(next.shortcuts.clone()).map_err(|err| {
             log_line(&state.log_path, &err);
@@ -170,6 +172,11 @@ fn brightness_list() -> brightness::BrightnessReport {
 }
 
 #[tauri::command]
+fn brightness_recheck() -> brightness::BrightnessReport {
+    brightness::recheck()
+}
+
+#[tauri::command]
 fn brightness_set(monitor_id: String, percent: u32) -> Result<brightness::BrightnessReport, String> {
     brightness::set_brightness(&monitor_id, percent)
 }
@@ -183,6 +190,13 @@ fn set_view_flags(state: State<AppState>, flags: ViewFlagUpdate) {
     if let Some(value) = flags.island_expanded {
         current.island_expanded = value;
     }
+}
+
+#[tauri::command]
+fn island_set_dragging(state: State<AppState>, dragging: bool) {
+    state
+        .island_dragging
+        .store(dragging, std::sync::atomic::Ordering::Relaxed);
 }
 
 #[tauri::command]
@@ -279,8 +293,10 @@ pub fn attach(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry>
         audio_set_volume,
         audio_snapshot,
         brightness_list,
+        brightness_recheck,
         brightness_set,
         island_reset_position,
+        island_set_dragging,
         island_set_hit_rect,
         island_toggle,
         media_seek,

@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -40,6 +41,8 @@ pub struct AppState {
     pub selected_session: Mutex<Option<String>>,
     pub pending_pos: Mutex<Option<(i32, i32, Instant)>>,
     pub autostart_launch: bool,
+    pub tray_ready: AtomicBool,
+    pub island_dragging: AtomicBool,
     pub audio: AudioHandle,
     pub media: MediaHandle,
     pub hotkeys: HotkeyHandle,

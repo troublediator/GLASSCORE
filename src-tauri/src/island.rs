@@ -116,7 +116,8 @@ pub fn spawn(app: AppHandle) {
                 flush_position(&state);
                 let click_through = lock(&state.settings).island.click_through;
                 let rect = *lock(&state.hit_rect);
-                let should_ignore = if !click_through || !rect.ready || rect.width < 2.0 || rect.height < 2.0 {
+                let dragging = state.island_dragging.load(std::sync::atomic::Ordering::Relaxed);
+                let should_ignore = if dragging || !click_through || !rect.ready || rect.width < 2.0 || rect.height < 2.0 {
                     false
                 } else {
                     !cursor_over(&window, rect, !ignoring)

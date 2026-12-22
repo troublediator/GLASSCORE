@@ -6,6 +6,7 @@ export function PerformanceView() {
   const cpu = history.map((sample) => sample.cpuPercent);
   const ram = history.map((sample) => (sample.ramTotal > 0 ? (sample.ramUsed / sample.ramTotal) * 100 : 0));
   const down = history.map((sample) => sample.netDownBps);
+  const up = history.map((sample) => sample.netUpBps);
   const gpuValues = history.map((sample) => sample.gpuPercent).filter((value): value is number => value != null);
   const gpuKnown = history.some((sample) => sample.gpuPercent != null);
 
@@ -28,6 +29,7 @@ export function PerformanceView() {
           </div>
         )}
         <Chart title="Download" values={down} format={formatBps} />
+        <Chart title="Upload" values={up} format={formatBps} />
       </section>
       <section className="block">
         <h2>Temperature</h2>

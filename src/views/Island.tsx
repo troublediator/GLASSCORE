@@ -2,6 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ChevronDown, ChevronUp, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Slider } from "../components/Slider";
+import { api } from "../lib/api";
 import { useDesktop } from "../lib/bridge";
 import { formatPercent } from "../lib/format";
 import { isTauri } from "../lib/tauri";
@@ -46,6 +47,14 @@ export function Island() {
     const target = event.target as HTMLElement;
     if (target.closest("button, input, a")) return;
     if (!isTauri()) return;
+    const stop = () => {
+      void api.islandSetDragging(false);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+    };
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    void api.islandSetDragging(true);
     void getCurrentWindow().startDragging();
   };
 

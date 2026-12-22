@@ -333,6 +333,27 @@ pub fn finite_unit(value: f32) -> Result<f32, String> {
     Ok(value)
 }
 
+/// Stable media ids. Duplicate app+title pairs get an index suffix.
+pub fn media_session_ids(keys: &[String]) -> Vec<String> {
+    let mut counts = std::collections::HashMap::<&str, usize>::new();
+    for key in keys {
+        *counts.entry(key.as_str()).or_insert(0) += 1;
+    }
+    let mut seen = std::collections::HashMap::<&str, usize>::new();
+    keys.iter()
+        .map(|key| {
+            if counts.get(key.as_str()).copied().unwrap_or(0) <= 1 {
+                key.clone()
+            } else {
+                let next = seen.entry(key.as_str()).or_insert(0);
+                let id = format!("{key}\u{1e}{next}");
+                *next += 1;
+                id
+            }
+        })
+        .collect()
+}
+
 pub fn bounded_id(id: &str, label: &str) -> Result<(), String> {
     if id.is_empty() || id.len() > 1024 || id.contains('\0') {
         return Err(format!("That {label} is not valid."));
@@ -409,6 +430,20 @@ mod tests {
             default_island_position(screens[0], 480, 16),
             ((1920 - 480) / 2, 16)
         );
+    }
+
+    #[test]
+    fn duplicate_media_sessions_keep_distinct_ids() {
+        let keys = vec![
+            "Spotify\u{1f}Song".into(),
+            "Spotify\u{1f}Song".into(),
+            "Chrome\u{1f}Video".into(),
+        ];
+        let ids = media_session_ids(&keys);
+        assert_eq!(ids.len(), 3);
+        assert_ne!(ids[0], ids[1]);
+        assert_eq!(ids[2], "Chrome\u{1f}Video");
+        assert!(ids[0].starts_with("Spotify\u{1f}Song"));
     }
 
     #[test]

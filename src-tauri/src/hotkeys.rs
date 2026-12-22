@@ -85,10 +85,7 @@ fn hotkey_loop(
         let _ = ready.send(GetCurrentThreadId());
         let mut current = initial;
         if let Err(err) = register_both(&current) {
-            let _ = app.emit(
-                "toast",
-                format!("Shortcut was not registered: {err}"),
-            );
+            crate::notifications::record(&app, "warn", "Shortcut not registered", &err);
         }
         loop {
             let mut message = MSG::default();

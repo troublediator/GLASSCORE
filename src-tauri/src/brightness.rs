@@ -46,6 +46,11 @@ struct GdiDisplay {
     friendly: String,
 }
 
+pub fn recheck() -> BrightnessReport {
+    DDC_STOPPED.store(false, Ordering::Relaxed);
+    list_monitors()
+}
+
 pub fn list_monitors() -> BrightnessReport {
     let displays = match enumerate_displays() {
         Ok(displays) => displays,
@@ -82,7 +87,11 @@ pub fn list_monitors() -> BrightnessReport {
                 });
             }
             Ok(Err(err)) => {
-                monitors.push(unsupported_display(display, &format!("This display did not answer a DDC/CI brightness request: {err}")));
+                monitors.push(unsupported_display(
+                    display,
+                    "This display does not accept DDC/CI brightness.",
+                ));
+                let _ = err;
             }
             Err(_) => {
                 DDC_STOPPED.store(true, Ordering::Relaxed);
@@ -132,7 +141,7 @@ pub fn list_monitors() -> BrightnessReport {
     let detail = if monitors.is_empty() {
         "Windows did not report any displays.".into()
     } else if monitors.iter().all(|monitor| !monitor.supported) {
-        "None of the detected displays accepted a brightness command. External monitors need DDC/CI, and laptop panels need the Windows brightness interface.".into()
+        "No display accepted brightness control. External monitors need DDC/CI. Laptop panels need the Windows brightness class.".into()
     } else {
         String::new()
     };

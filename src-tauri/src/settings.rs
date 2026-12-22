@@ -220,6 +220,7 @@ fn soften_loaded(mut settings: Settings) -> Settings {
 }
 
 pub fn decode_settings(text: &str) -> Result<Settings, String> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let value: Value = serde_json::from_str(text).map_err(|err| err.to_string())?;
     let parsed: Settings = serde_json::from_value(value).map_err(|err| err.to_string())?;
     Ok(soften_loaded(parsed))
@@ -272,6 +273,12 @@ pub fn save_settings(path: &Path, settings: &Settings) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bom_prefixed_json_still_loads() {
+        let settings = decode_settings("\u{feff}{\"theme\":\"light\"}").unwrap();
+        assert_eq!(settings.theme, Theme::Light);
+    }
 
     #[test]
     fn partial_json_fills_defaults_and_current_version() {

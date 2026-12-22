@@ -25,12 +25,49 @@ export function SettingsView() {
   const desktop = useDesktop();
   const [section, setSection] = useState<Section>("general");
   const [draftShortcuts, setDraftShortcuts] = useState(desktop.settings.shortcuts);
+  const [intervals, setIntervals] = useState({
+    active: String(desktop.settings.performance.activeMs),
+    quiet: String(desktop.settings.performance.compactMs),
+  });
   const [formError, setFormError] = useState<string | null>(null);
   const settings = desktop.settings;
 
   useEffect(() => {
     setDraftShortcuts(settings.shortcuts);
   }, [settings.shortcuts.toggleIsland, settings.shortcuts.openCenter]);
+
+  useEffect(() => {
+    setIntervals({
+      active: String(settings.performance.activeMs),
+      quiet: String(settings.performance.compactMs),
+    });
+  }, [settings.performance.activeMs, settings.performance.compactMs]);
+
+  const commitInterval = (kind: "active" | "quiet") => {
+    const raw = Number(kind === "active" ? intervals.active : intervals.quiet);
+    const min = kind === "active" ? 500 : 1000;
+    const max = kind === "active" ? 5000 : 30000;
+    const fallback = kind === "active" ? settings.performance.activeMs : settings.performance.compactMs;
+    const value = Number.isFinite(raw) ? Math.min(max, Math.max(min, Math.round(raw))) : fallback;
+    const next: Settings = {
+      ...settings,
+      performance: {
+        ...settings.performance,
+        activeMs: kind === "active" ? value : settings.performance.activeMs,
+        compactMs: kind === "quiet" ? value : settings.performance.compactMs,
+      },
+    };
+    const problem = validateSettings(next);
+    if (problem) {
+      setFormError(problem);
+      setIntervals({
+        active: String(settings.performance.activeMs),
+        quiet: String(settings.performance.compactMs),
+      });
+      return;
+    }
+    patch(() => next);
+  };
 
   const save = async (next: Settings) => {
     const problem = validateSettings(next);
@@ -143,13 +180,9 @@ export function SettingsView() {
               type="number"
               min={500}
               max={5000}
-              value={settings.performance.activeMs}
-              onChange={(event) =>
-                patch((current) => ({
-                  ...current,
-                  performance: { ...current.performance, activeMs: Number(event.target.value) },
-                }))
-              }
+              value={intervals.active}
+              onChange={(event) => setIntervals((current) => ({ ...current, active: event.target.value }))}
+              onBlur={() => commitInterval("active")}
             />
           </label>
           <label className="field">
@@ -158,13 +191,9 @@ export function SettingsView() {
               type="number"
               min={1000}
               max={30000}
-              value={settings.performance.compactMs}
-              onChange={(event) =>
-                patch((current) => ({
-                  ...current,
-                  performance: { ...current.performance, compactMs: Number(event.target.value) },
-                }))
-              }
+              value={intervals.quiet}
+              onChange={(event) => setIntervals((current) => ({ ...current, quiet: event.target.value }))}
+              onBlur={() => commitInterval("quiet")}
             />
           </label>
           <Toggle

@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import { api } from "./api";
+import { appendSample } from "./history";
+import { mergeMediaSnapshot } from "./mediaState";
 import { defaultSettings } from "./defaults";
 import { applyAppearance } from "./theme";
 import { explain, isTauri } from "./tauri";
@@ -48,7 +50,7 @@ interface DesktopContextValue {
   saveSettings: (settings: Settings) => Promise<void>;
   refreshAudio: () => Promise<void>;
   refreshMedia: () => Promise<void>;
-  refreshBrightness: () => Promise<void>;
+  refreshBrightness: (recheck?: boolean) => Promise<void>;
   setVolume: (deviceId: string, volume: number) => Promise<void>;
   setMuted: (deviceId: string, muted: boolean) => Promise<void>;
   setSessionVolume: (sessionId: string, volume: number) => Promise<void>;
@@ -144,13 +146,7 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
         unlisten.push(
           await listen<PerfSample>("metrics", (event) => {
             setPerf(event.payload);
-            setHistory((current) => {
-              const previous = current[current.length - 1];
-              if (previous && event.payload.sampledAtMs - previous.sampledAtMs > 6000) {
-                return [event.payload];
-              }
-              return [...current, event.payload].slice(-60);
-            });
+            setHistory((current) => appendSample(current, event.payload));
           }),
         );
         unlisten.push(
@@ -162,7 +158,11 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
             );
           }),
         );
-        unlisten.push(await listen<MediaSnapshot>("media", (event) => setMedia(event.payload)));
+        unlisten.push(
+          await listen<MediaSnapshot>("media", (event) => {
+            setMedia((current) => mergeMediaSnapshot(current, event.payload));
+          }),
+        );
         unlisten.push(await listen<AppEvent[]>("notifications", (event) => setEvents(event.payload)));
         unlisten.push(
           await listen<ShellVisibility>("shell-visibility", (event) => {
@@ -207,7 +207,8 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
       setAudio(snap);
     };
     const refreshMedia = async () => setMedia(await api.mediaSnapshot());
-    const refreshBrightness = async () => setBrightness(await api.brightnessList());
+    const refreshBrightness = async (recheck = false) =>
+      setBrightness(await (recheck ? api.brightnessRecheck() : api.brightnessList()));
     return {
       label,
       tauri,

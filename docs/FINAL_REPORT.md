@@ -6,8 +6,8 @@ GLASSCORE is an installable Tauri 2 app: a frameless control center and a floati
 
 ## What was run
 
-- `npm run typecheck`, `npm test` (10 tests), `npm run lint`
-- `cargo test` (14 tests), including live audio, media, brightness, and performance probes
+- `npm run typecheck`, `npm test` (12 tests), `npm run lint`
+- `cargo test` (18 tests), including live audio, media, brightness, and performance probes
 - `npx tauri build` produced the NSIS installer
 - `GLASSCORE.exe --self-check` on this machine
 - The release app was started. It stayed running, wrote settings, saved an island position, and recorded a startup event
@@ -21,7 +21,7 @@ This machine is a Windows Server VM. It has no audio endpoint, no media session,
 - Island placement uses the monitor work area and scale, and clamps a saved position onto the nearest work area
 - `GLASSCORE.exe --get-volume <file>` writes a `get_volume` report. On a machine with no endpoint the report says volume is unavailable, and the island shows a dash instead of zero
 - Close hides the window instead of quitting. The process stayed resident after launch
-- Tray icon created. If tray setup had failed, startup would have stopped
+- Tray icon created. If tray setup fails, startup continues and closing a window quits, so the process is not left with no way out
 - In-app event log. The first event was “GLASSCORE started”
 - CPU and memory. Self-check reported about 45.7% CPU and 3.5 GB of 16.0 GB RAM while the machine was busy
 - Network counters. The idle sample was 0 B/s, which is a real delta from Windows, not a placeholder
@@ -42,7 +42,7 @@ This machine is a Windows Server VM. It has no audio endpoint, no media session,
 - Changing the Windows default audio device opens Settings. There is no stable public API to set it inside the app
 - Global shortcuts are registered, and a failed registration is reported when settings are saved. The keys were not pressed in this session
 - “Start with Windows” writes and deletes the current-user Run key. A test enabled it, read `--autostart` back, cleared it, and restored whatever was there before
-- Click-through is on after the island reports its card. Until that report arrives the window accepts clicks, so the card is usable immediately
+- Click-through is on after the island reports its card. Until that report arrives, and while the card is being dragged, the window accepts clicks
 - Windows notification center is not read. The Notifications page is GLASSCORE’s own log, and it says so
 
 ## 4. Not done

@@ -47,9 +47,14 @@ pub fn run() {
             if let tauri::RunEvent::WindowEvent { label, event, .. } = event {
                 match event {
                     tauri::WindowEvent::CloseRequested { api, .. } => {
-                        api.prevent_close();
-                        if let Some(window) = app.get_webview_window(&label) {
-                            let _ = window.hide();
+                        let hide = app
+                            .try_state::<AppState>()
+                            .is_some_and(|state| state.tray_ready.load(std::sync::atomic::Ordering::Relaxed));
+                        if hide {
+                            api.prevent_close();
+                            if let Some(window) = app.get_webview_window(&label) {
+                                let _ = window.hide();
+                            }
                         }
                     }
                     tauri::WindowEvent::Moved(position) if label == "island" => {
@@ -86,7 +91,7 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
     app.manage(AppState {
         settings: std::sync::Mutex::new(loaded),
         path,
-        log_path,
+        log_path: log_path.clone(),
         events_path,
         events: std::sync::Mutex::new(events),
         flags: std::sync::Mutex::new(pure::ViewFlags::default()),
@@ -94,11 +99,19 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
         selected_session: std::sync::Mutex::new(None),
         pending_pos: std::sync::Mutex::new(None),
         autostart_launch,
+        tray_ready: std::sync::atomic::AtomicBool::new(false),
+        island_dragging: std::sync::atomic::AtomicBool::new(false),
         audio,
         media,
         hotkeys,
     });
-    tray::install(app).map_err(std::io::Error::other)?;
+    match tray::install(app) {
+        Ok(()) => handle
+            .state::<AppState>()
+            .tray_ready
+            .store(true, std::sync::atomic::Ordering::Relaxed),
+        Err(err) => logutil::log_line(&log_path, &format!("Tray icon was not created: {err}")),
+    }
     island::place(&handle);
     island::spawn(handle.clone());
     sampler::spawn(handle.clone());

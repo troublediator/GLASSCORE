@@ -159,50 +159,56 @@ fn read_snapshot(selected: Option<&str>, include_art: bool) -> MediaSnapshot {
         };
     }
     let mut infos = Vec::new();
-    let mut current_id = None;
+    let mut live = Vec::new();
     for (index, session) in sessions.iter().enumerate() {
-        let mut info = match describe(session, index, false) {
-            Ok(info) => info,
-            Err(_) => continue,
-        };
-        let is_selected = selected == Some(info.id.as_str());
-        if current_id.is_none() && (is_selected || selected.is_none() && index == 0) {
-            current_id = Some(info.id.clone());
-            if include_art {
-                info.art = artwork(session);
-            }
+        if let Ok(info) = describe(session, index, false) {
+            live.push(session);
+            infos.push(info);
         }
-        infos.push(info);
     }
+    assign_stable_ids(&mut infos);
+    let mut ended = String::new();
+    let mut current_id = None;
     if let Some(preferred) = selected {
         if infos.iter().any(|info| info.id == preferred) {
             current_id = Some(preferred.to_string());
+        } else {
+            ended = "The selected session ended. Showing the session Windows considers current.".into();
         }
-    } else if let Ok(current) = manager.GetCurrentSession() {
-        if let Ok(info) = describe(&current, 0, false) {
-            if infos.iter().any(|item| item.id == info.id) {
-                current_id = Some(info.id);
+    }
+    if current_id.is_none() {
+        if let Ok(current) = manager.GetCurrentSession() {
+            if let Ok(info) = describe(&current, 0, false) {
+                let key = info.id;
+                current_id = infos
+                    .iter()
+                    .find(|item| item.id == key || item.id.starts_with(&format!("{key}\u{1e}")))
+                    .map(|item| item.id.clone());
             }
         }
     }
+    if current_id.is_none() {
+        current_id = infos.first().map(|info| info.id.clone());
+    }
     if include_art {
         if let Some(id) = current_id.clone() {
-            if let Some(session) = sessions.iter().enumerate().find_map(|(index, session)| {
-                describe(session, index, false)
-                    .ok()
-                    .filter(|info| info.id == id)
-                    .map(|_| session)
-            }) {
-                if let Some(info) = infos.iter_mut().find(|info| info.id == id) {
-                    info.art = artwork(session);
-                }
+            if let Some((session, info)) = live.iter().zip(infos.iter_mut()).find(|(_, info)| info.id == id) {
+                info.art = artwork(session);
             }
         }
     }
     MediaSnapshot {
         sessions: infos,
         current_id,
-        detail: String::new(),
+        detail: ended,
+    }
+}
+
+fn assign_stable_ids(infos: &mut [crate::media::MediaSessionInfo]) {
+    let keys: Vec<String> = infos.iter().map(|info| info.id.clone()).collect();
+    let ids = crate::pure::media_session_ids(&keys);
+    for (info, id) in infos.iter_mut().zip(ids) {
+        info.id = id;
     }
 }
 
@@ -224,7 +230,7 @@ fn list_sessions(
 
 fn describe(
     session: &GlobalSystemMediaTransportControlsSession,
-    index: usize,
+    _index: usize,
     include_art: bool,
 ) -> Result<MediaSessionInfo, String> {
     let props = session
@@ -236,7 +242,7 @@ fn describe(
     let artist = hstring(props.Artist());
     let album = hstring(props.AlbumTitle());
     let app = hstring(session.SourceAppUserModelId());
-    let id = format!("{app}\u{1f}{title}\u{1f}{index}");
+    let id = format!("{app}\u{1f}{title}");
     let info = session.GetPlaybackInfo().map_err(|err| err.to_string())?;
     let status = info
         .PlaybackStatus()
@@ -342,12 +348,17 @@ fn find_session(
         return Err("No media session is active.".into());
     }
     if let Some(selected) = selected {
+        let mut infos = Vec::new();
+        let mut live = Vec::new();
         for (index, session) in sessions.iter().enumerate() {
             if let Ok(info) = describe(session, index, false) {
-                if info.id == selected {
-                    return Ok(session.clone());
-                }
+                live.push(session.clone());
+                infos.push(info);
             }
+        }
+        assign_stable_ids(&mut infos);
+        if let Some(pos) = infos.iter().position(|info| info.id == selected) {
+            return Ok(live[pos].clone());
         }
     }
     if let Ok(current) = manager.GetCurrentSession() {
