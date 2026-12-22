@@ -19,7 +19,7 @@ This machine is a Windows Server VM. It has no audio endpoint, no media session,
 - Tauri 2, React, TypeScript, Vite, Motion, and the glass themes (dark, light, pure, midnight, system)
 - Settings file with versioned defaults. A bad file is kept aside and replaced. Verified by unit tests and by the file the running app wrote
 - Island placement uses the monitor work area and scale, and clamps a saved position onto the nearest work area
-- `GLASSCORE.exe --get-volume <file>` writes a `get_volume` report. On a machine with no endpoint the report says volume is unavailable
+- `GLASSCORE.exe --get-volume <file>` writes a `get_volume` report. On a machine with no endpoint the report says volume is unavailable, and the island shows a dash instead of zero
 - Close hides the window instead of quitting. The process stayed resident after launch
 - Tray icon created. If tray setup had failed, startup would have stopped
 - In-app event log. The first event was “GLASSCORE started”
