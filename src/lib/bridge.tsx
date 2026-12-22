@@ -47,7 +47,7 @@ interface DesktopContextValue {
   page: PageId;
   setPage: (page: PageId) => void;
   mainVisible: boolean;
-  saveSettings: (settings: Settings) => Promise<void>;
+  saveSettings: (settings: Settings) => Promise<Settings>;
   refreshAudio: () => Promise<void>;
   refreshMedia: () => Promise<void>;
   refreshBrightness: (recheck?: boolean) => Promise<void>;
@@ -231,10 +231,11 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
         if (!tauri) {
           setSettings(next);
           setToast("Theme changes on this screen are not saved. Open the desktop app to keep them.");
-          return;
+          return next;
         }
         const saved = await api.settingsSet(next);
         setSettings(saved);
+        return saved;
       },
       refreshAudio,
       refreshMedia,

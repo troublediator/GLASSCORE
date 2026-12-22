@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Slider } from "../components/Slider";
 import { Toggle } from "../components/Toggle";
 import { REPO_URL } from "../lib/defaults";
@@ -31,6 +31,12 @@ export function SettingsView() {
   });
   const [formError, setFormError] = useState<string | null>(null);
   const settings = desktop.settings;
+  const latest = useRef(settings);
+  const saveQueue = useRef(Promise.resolve());
+
+  useEffect(() => {
+    latest.current = settings;
+  }, [settings]);
 
   useEffect(() => {
     setDraftShortcuts(settings.shortcuts);
@@ -43,43 +49,41 @@ export function SettingsView() {
     });
   }, [settings.performance.activeMs, settings.performance.compactMs]);
 
-  const commitInterval = (kind: "active" | "quiet") => {
-    const raw = Number(kind === "active" ? intervals.active : intervals.quiet);
-    const min = kind === "active" ? 500 : 1000;
-    const max = kind === "active" ? 5000 : 30000;
-    const fallback = kind === "active" ? settings.performance.activeMs : settings.performance.compactMs;
-    const value = Number.isFinite(raw) ? Math.min(max, Math.max(min, Math.round(raw))) : fallback;
-    const next: Settings = {
-      ...settings,
-      performance: {
-        ...settings.performance,
-        activeMs: kind === "active" ? value : settings.performance.activeMs,
-        compactMs: kind === "quiet" ? value : settings.performance.compactMs,
-      },
-    };
-    const problem = validateSettings(next);
-    if (problem) {
-      setFormError(problem);
-      setIntervals({
-        active: String(settings.performance.activeMs),
-        quiet: String(settings.performance.compactMs),
-      });
-      return;
-    }
-    patch(() => next);
-  };
-
-  const save = async (next: Settings) => {
-    const problem = validateSettings(next);
-    if (problem) throw new Error(problem);
-    await desktop.saveSettings(next);
-  };
-
   const patch = (recipe: (current: Settings) => Settings) => {
-    const next = recipe(settings);
     setFormError(null);
-    void save(next).catch((error: unknown) => {
+    const job = saveQueue.current.then(async () => {
+      const next = recipe(latest.current);
+      const problem = validateSettings(next);
+      if (problem) throw new Error(problem);
+      const saved = await desktop.saveSettings(next);
+      latest.current = saved;
+    });
+    saveQueue.current = job.catch((error: unknown) => {
       setFormError(error instanceof Error ? error.message : "Could not save settings.");
+    });
+    return job;
+  };
+
+  const commitInterval = (kind: "active" | "quiet") => {
+    void patch((current) => {
+      const raw = Number(kind === "active" ? intervals.active : intervals.quiet);
+      const min = kind === "active" ? 500 : 1000;
+      const max = kind === "active" ? 5000 : 30000;
+      const fallback = kind === "active" ? current.performance.activeMs : current.performance.compactMs;
+      const value = Number.isFinite(raw) ? Math.min(max, Math.max(min, Math.round(raw))) : fallback;
+      return {
+        ...current,
+        performance: {
+          ...current.performance,
+          activeMs: kind === "active" ? value : current.performance.activeMs,
+          compactMs: kind === "quiet" ? value : current.performance.compactMs,
+        },
+      };
+    }).catch(() => {
+      setIntervals({
+        active: String(latest.current.performance.activeMs),
+        quiet: String(latest.current.performance.compactMs),
+      });
     });
   };
 
@@ -131,7 +135,7 @@ export function SettingsView() {
             display={`${Math.round(settings.appearance.opacity * 100)}%`}
             onChange={(next) => {
               const opacity = next / 100;
-              void desktop.saveSettings({ ...settings, appearance: { ...settings.appearance, opacity } }).catch(() => undefined);
+              patch((current) => ({ ...current, appearance: { ...current.appearance, opacity } }));
             }}
           />
           <Toggle

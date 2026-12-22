@@ -24,7 +24,7 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 
 - Media session ids stay on app and title. A duplicate pair gets a stable suffix, and transport uses that same id. A poll that omits album art keeps the art already shown
 - Music shows a clearer empty state, marks the selected session, and drops a scrub position when the session changes
-- A settings save keeps the island position that the window last stored. A settings file with a UTF-8 BOM still loads. Sample intervals are committed when the field blurs, and out-of-range values are rejected
+- A settings save keeps the island position that the window last stored. A settings file with a UTF-8 BOM still loads. Sample intervals are committed when the field blurs, and out-of-range values are rejected. Rapid edits wait for the previous save so an older snapshot cannot overwrite a newer one
 - Brightness “Check again” clears the stop flag from a display that hung, and unsupported displays get a shorter explanation
 - Performance history keeps an upload graph. A gap longer than six seconds starts a new series. Sampling still stops when both windows are hidden, and a compact island stays on the slower interval
 - Dragging the island pauses click-through until the primary button is up, including when the webview never receives the pointer release
