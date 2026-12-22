@@ -25,6 +25,7 @@ export function SettingsView() {
   const desktop = useDesktop();
   const [section, setSection] = useState<Section>("general");
   const [draftShortcuts, setDraftShortcuts] = useState(desktop.settings.shortcuts);
+  const [opacityDraft, setOpacityDraft] = useState<number | null>(null);
   const [intervals, setIntervals] = useState({
     active: String(desktop.settings.performance.activeMs),
     quiet: String(desktop.settings.performance.compactMs),
@@ -37,6 +38,10 @@ export function SettingsView() {
   useEffect(() => {
     latest.current = settings;
   }, [settings]);
+
+  useEffect(() => {
+    setOpacityDraft(null);
+  }, [settings.appearance.opacity]);
 
   useEffect(() => {
     setDraftShortcuts(settings.shortcuts);
@@ -144,11 +149,14 @@ export function SettingsView() {
             label="Glass"
             min={45}
             max={92}
-            value={Math.round(settings.appearance.opacity * 100)}
-            display={`${Math.round(settings.appearance.opacity * 100)}%`}
-            onChange={(next) => {
-              const opacity = next / 100;
-              patch((current) => ({ ...current, appearance: { ...current.appearance, opacity } }));
+            value={opacityDraft ?? Math.round(settings.appearance.opacity * 100)}
+            display={`${opacityDraft ?? Math.round(settings.appearance.opacity * 100)}%`}
+            onChange={setOpacityDraft}
+            onCommit={(next) => {
+              patch((current) => ({
+                ...current,
+                appearance: { ...current.appearance, opacity: next / 100 },
+              }));
             }}
           />
           <Toggle
@@ -201,6 +209,9 @@ export function SettingsView() {
               value={intervals.active}
               onChange={(event) => setIntervals((current) => ({ ...current, active: event.target.value }))}
               onBlur={() => commitInterval("active")}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") commitInterval("active");
+              }}
             />
           </label>
           <label className="field">
@@ -212,6 +223,9 @@ export function SettingsView() {
               value={intervals.quiet}
               onChange={(event) => setIntervals((current) => ({ ...current, quiet: event.target.value }))}
               onBlur={() => commitInterval("quiet")}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") commitInterval("quiet");
+              }}
             />
           </label>
           <Toggle

@@ -11,7 +11,8 @@ pub fn load(path: &Path) -> Vec<AppEvent> {
     let Ok(text) = fs::read_to_string(path) else {
         return Vec::new();
     };
-    serde_json::from_str(&text).unwrap_or_default()
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    serde_json::from_str(text).unwrap_or_default()
 }
 
 pub fn save(path: &Path, events: &[AppEvent]) {
@@ -56,4 +57,24 @@ pub fn clear(app: &AppHandle) -> Vec<AppEvent> {
     drop(events);
     let _ = app.emit("notifications", snapshot.clone());
     snapshot
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bom_prefixed_event_log_still_loads() {
+        let path = std::env::temp_dir().join("glasscore-events-bom.json");
+        std::fs::write(
+            &path,
+            "\u{feff}[{\"id\":1,\"atMs\":5,\"level\":\"info\",\"title\":\"Hi\",\"body\":\"There\"}]",
+        )
+        .unwrap();
+        let events = load(&path);
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].title, "Hi");
+        assert_eq!(events[0].body, "There");
+    }
 }

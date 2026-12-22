@@ -47,6 +47,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn startup_command_quotes_a_path_with_spaces() {
+        let quoted = quote_path(Path::new(r"C:\Program Files\GLASSCORE.exe"));
+        assert_eq!(quoted, "\"C:\\Program Files\\GLASSCORE.exe\" --autostart");
+    }
+
+    #[test]
     fn startup_value_roundtrips_and_is_restored() {
         let previous = read_value().expect("startup key can be read");
         set_enabled(true).expect("startup can be enabled");

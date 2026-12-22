@@ -19,5 +19,7 @@ First installable GLASSCORE build.
 - Performance history includes upload, and a long gap starts a new series
 - A drag ends click-through pause when the mouse button is up, even if the pointer release is missed
 - A missing tray icon does not trap the process. Hiding a window quits in that case
-- A second launch brings the existing window forward
+- A second launch brings the existing window forward, including after it was minimized
+- A compact island polls volume more slowly. A drag that leaves the work area is pulled back
+- Glass opacity is saved when the slider is released
 - Settings can be restored without moving the island

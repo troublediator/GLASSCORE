@@ -114,7 +114,7 @@ pub fn spawn(app: AppHandle) {
                     continue;
                 }
                 let state = app.state::<AppState>();
-                flush_position(&state);
+                flush_position(&window, &state);
                 let click_through = lock(&state.settings).island.click_through;
                 let rect = *lock(&state.hit_rect);
                 let mut dragging = state.island_dragging.load(std::sync::atomic::Ordering::Relaxed);
@@ -138,13 +138,24 @@ pub fn spawn(app: AppHandle) {
         .ok();
 }
 
-fn flush_position(state: &AppState) {
+fn flush_position(window: &WebviewWindow, state: &AppState) {
     let pending = *lock(&state.pending_pos);
-    let Some((x, y, at)) = pending else {
+    let Some((raw_x, raw_y, at)) = pending else {
         return;
     };
     if at.elapsed() < Duration::from_millis(350) {
         return;
+    }
+    let size = window.outer_size().unwrap_or(tauri::PhysicalSize::new(480, 380));
+    let monitors = window.available_monitors().unwrap_or_default();
+    let rects = work_areas(&monitors);
+    let (x, y) = if rects.is_empty() {
+        (raw_x, raw_y)
+    } else {
+        clamp_island_origin(raw_x, raw_y, size.width as i32, size.height as i32, &rects)
+    };
+    if (x, y) != (raw_x, raw_y) {
+        let _ = window.set_position(PhysicalPosition::new(x, y));
     }
     let mut settings = lock(&state.settings);
     if settings.island.x == Some(x) && settings.island.y == Some(y) {

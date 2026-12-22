@@ -9,8 +9,8 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 ## Verified
 
 - Frontend typecheck, 12 Vitest tests, ESLint
-- `cargo test`: 20 passed, including live probes and a real shortcut registration
-- Release build and NSIS bundle. `release/GLASSCORE-setup.exe` and `installer/GLASSCORE-setup.exe` are 2,559,534 bytes
+- `cargo test`: 23 passed, including live probes, shortcut registration, and a delivered hotkey
+- Release build and NSIS bundle. `release/GLASSCORE-setup.exe` and `installer/GLASSCORE-setup.exe` are 2,562,737 bytes
 - A second launch of the release build restored a hidden main window and made it the foreground window
 - Release process stays running, writes `settings.json`, stores an island position, and logs startup
 - Self-check on this VM: real CPU and RAM; audio, media, DDC, GPU counters, and ACPI temperatures reported as unavailable rather than invented
@@ -35,9 +35,14 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 - A second launch brings the existing window forward instead of only calling the foreground API
 - Tray and shortcut show paths use that same reveal. Hiding a window quits when the tray icon is missing
 - Audio with no endpoint uses an empty state instead of an empty mixer. Notifications say when recording is off. Settings can restore factory values without moving the island
+- A compact island reads volume on the quiet interval. The open control center, and an expanded island, still read it every 500 ms
+- A drag that ends off the work area is pulled back when the position is saved
+- Pressing Ctrl+Alt+Shift+F8 delivered the registered hotkey. The app’s own Ctrl+Alt+G binding was not pressed by hand
+- A minimized control center was restored to the foreground by a second launch
+- The event log still loads when the file starts with a UTF-8 BOM. Glass opacity is saved when the slider is released
 
 ## Residual
 
-- The shortcut keys were not pressed by hand. Registration, conflict, and release were tested
+- The app shortcuts were not pressed by hand. A test chord delivered its own hotkey, and registration, conflict, and release were tested
 - Default audio device changes still open Windows Settings
 - The installer is unsigned

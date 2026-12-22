@@ -177,6 +177,7 @@ fn show_center(app: &AppHandle) {
 mod tests {
     use super::*;
     use std::sync::Mutex;
+    use windows::Win32::UI::WindowsAndMessaging::PM_REMOVE;
 
     static HOTKEYS: Mutex<()> = Mutex::new(());
 
@@ -222,5 +223,39 @@ mod tests {
         let recovered = register(84, "Ctrl+Alt+Shift+F9").expect("the first shortcut was released");
         let _release_recovered = Released(84);
         let _ = recovered;
+    }
+
+    #[test]
+    fn a_pressed_chord_reaches_the_registered_shortcut() {
+        let _guard = HOTKEYS.lock().expect("hotkey test lock");
+        let mut warmup = MSG::default();
+        let _ = unsafe { PeekMessageW(&mut warmup, None, 0, 0, PM_NOREMOVE) };
+        register(85, "Ctrl+Alt+Shift+F8").expect("Windows accepts F8");
+        let _release = Released(85);
+        unsafe {
+            use windows::Win32::UI::Input::KeyboardAndMouse::{keybd_event, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP};
+            let down = KEYBD_EVENT_FLAGS(0);
+            let up = KEYEVENTF_KEYUP;
+            for vk in [0x11u8, 0x12, 0x10, 0x77] {
+                keybd_event(vk, 0, down, 0);
+            }
+            for vk in [0x77u8, 0x10, 0x12, 0x11] {
+                keybd_event(vk, 0, up, 0);
+            }
+        }
+        let started = std::time::Instant::now();
+        let mut found = false;
+        while started.elapsed() < Duration::from_secs(2) {
+            let mut message = MSG::default();
+            let pending = unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) };
+            if pending.as_bool() && message.message == WM_HOTKEY && message.wParam.0 == 85 {
+                found = true;
+                break;
+            }
+            if !pending.as_bool() {
+                thread::sleep(Duration::from_millis(15));
+            }
+        }
+        assert!(found, "pressing Ctrl+Alt+Shift+F8 did not deliver the registered hotkey");
     }
 }

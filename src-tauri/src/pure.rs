@@ -53,7 +53,7 @@ pub fn cadence(flags: ViewFlags, active_ms: u64, compact_ms: u64) -> Cadence {
     Cadence {
         perf_ms: Some(if detailed { active } else { compact }),
         media_ms: Some(if looking { active.min(1_000) } else { compact }),
-        volume_ms: Some(500),
+        volume_ms: Some(if looking { 500 } else { compact }),
         processes: detailed,
         temps: detailed,
     }
@@ -385,7 +385,7 @@ mod tests {
         let cadence = cadence(flags, 1000, 2000);
         assert_eq!(cadence.perf_ms, Some(2000));
         assert_eq!(cadence.media_ms, Some(2000));
-        assert_eq!(cadence.volume_ms, Some(500));
+        assert_eq!(cadence.volume_ms, Some(2000));
         assert!(!cadence.processes);
         assert!(!cadence.temps);
     }
@@ -399,6 +399,7 @@ mod tests {
         };
         let cadence = cadence(flags, 1000, 2000);
         assert_eq!(cadence.perf_ms, Some(1000));
+        assert_eq!(cadence.volume_ms, Some(500));
         assert!(cadence.processes);
         assert!(cadence.temps);
     }
