@@ -1,0 +1,49 @@
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+use std::sync::Mutex;
+use std::time::Instant;
+
+use serde::{Deserialize, Serialize};
+
+use crate::audio::AudioHandle;
+use crate::hotkeys::HotkeyHandle;
+use crate::media::MediaHandle;
+use crate::pure::ViewFlags;
+use crate::settings::Settings;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppEvent {
+    pub id: u64,
+    pub at_ms: u64,
+    pub level: String,
+    pub title: String,
+    pub body: String,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct HitRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub ready: bool,
+}
+
+pub struct AppState {
+    pub settings: Mutex<Settings>,
+    pub path: PathBuf,
+    pub log_path: PathBuf,
+    pub events_path: PathBuf,
+    pub events: Mutex<Vec<AppEvent>>,
+    pub flags: Mutex<ViewFlags>,
+    pub hit_rect: Mutex<HitRect>,
+    pub selected_session: Mutex<Option<String>>,
+    pub pending_pos: Mutex<Option<(i32, i32, Instant)>>,
+    pub autostart_launch: bool,
+    pub tray_ready: AtomicBool,
+    pub island_dragging: AtomicBool,
+    pub audio: AudioHandle,
+    pub media: MediaHandle,
+    pub hotkeys: HotkeyHandle,
+}

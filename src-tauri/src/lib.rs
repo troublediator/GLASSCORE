@@ -1,0 +1,187 @@
+mod audio;
+mod autostart;
+mod brightness;
+mod commands;
+mod focus;
+mod hotkeys;
+mod island;
+mod logutil;
+mod media;
+mod notifications;
+mod perf;
+mod pure;
+mod sampler;
+mod settings;
+mod single_instance;
+mod state;
+mod system;
+mod tray;
+mod util;
+
+use std::fs;
+use std::time::Instant;
+
+use tauri::Manager;
+use state::AppState;
+use util::lock;
+
+pub fn run() {
+    if let Some(path) = self_check_path() {
+        if let Err(err) = write_self_check(&path) {
+            eprintln!("{err}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if let Some(code) = volume_cli() {
+        std::process::exit(code);
+    }
+    if !single_instance::claim() {
+        std::process::exit(0);
+    }
+    let autostart_launch = std::env::args().any(|arg| arg == "--autostart");
+    commands::attach(tauri::Builder::default())
+        .setup(move |app| boot(app, autostart_launch))
+        .build(tauri::generate_context!())
+        .expect("GLASSCORE failed to start")
+        .run(|app, event| {
+            if let tauri::RunEvent::WindowEvent { label, event, .. } = event {
+                match event {
+                    tauri::WindowEvent::CloseRequested { api, .. } => {
+                        let hide = app
+                            .try_state::<AppState>()
+                            .is_some_and(|state| state.tray_ready.load(std::sync::atomic::Ordering::Relaxed));
+                        if hide {
+                            api.prevent_close();
+                            if let Some(window) = app.get_webview_window(&label) {
+                                let _ = window.hide();
+                            }
+                        }
+                    }
+                    tauri::WindowEvent::Moved(position) if label == "island" => {
+                        if let Some(state) = app.try_state::<AppState>() {
+                            *lock(&state.pending_pos) = Some((position.x, position.y, Instant::now()));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        });
+}
+
+fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let handle = app.handle().clone();
+    let dir = handle.path().app_config_dir()?;
+    fs::create_dir_all(&dir)?;
+    let path = dir.join("settings.json");
+    let log_path = dir.join("glasscore.log");
+    let events_path = dir.join("events.json");
+    let loaded = settings::load_settings(&path);
+    if let Err(err) = autostart::set_enabled(loaded.general.start_with_windows) {
+        logutil::log_line(&log_path, &err);
+    }
+    let audio = audio::AudioHandle::spawn();
+    let media = media::MediaHandle::spawn();
+    let hotkeys = hotkeys::HotkeyHandle::spawn(
+        handle.clone(),
+        loaded.shortcuts.clone(),
+        loaded.island.enabled,
+    )
+    .map_err(std::io::Error::other)?;
+    let events = notifications::load(&events_path);
+    app.manage(AppState {
+        settings: std::sync::Mutex::new(loaded),
+        path,
+        log_path: log_path.clone(),
+        events_path,
+        events: std::sync::Mutex::new(events),
+        flags: std::sync::Mutex::new(pure::ViewFlags::default()),
+        hit_rect: std::sync::Mutex::new(state::HitRect::default()),
+        selected_session: std::sync::Mutex::new(None),
+        pending_pos: std::sync::Mutex::new(None),
+        autostart_launch,
+        tray_ready: std::sync::atomic::AtomicBool::new(false),
+        island_dragging: std::sync::atomic::AtomicBool::new(false),
+        audio,
+        media,
+        hotkeys,
+    });
+    match tray::install(app) {
+        Ok(()) => handle
+            .state::<AppState>()
+            .tray_ready
+            .store(true, std::sync::atomic::Ordering::Relaxed),
+        Err(err) => logutil::log_line(&log_path, &format!("Tray icon was not created: {err}")),
+    }
+    island::place(&handle);
+    island::spawn(handle.clone());
+    sampler::spawn(handle.clone());
+    notifications::record(&handle, "info", "GLASSCORE started", "The control center is running.");
+    Ok(())
+}
+
+fn self_check_path() -> Option<std::path::PathBuf> {
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == "--self-check" {
+            return Some(std::path::PathBuf::from(
+                args.next().unwrap_or_else(|| "self-check.json".into()),
+            ));
+        }
+    }
+    None
+}
+
+fn volume_cli() -> Option<i32> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--get-volume" => {
+                let path = args.get(index + 1)?;
+                let report = audio::get_volume();
+                return Some(write_json(path, &report));
+            }
+            "--set-volume" => {
+                let level = args.get(index + 1)?.parse::<f32>().ok()?;
+                let path = args.get(index + 2)?;
+                let report = audio::set_volume_and_read(level);
+                return Some(write_json(path, &report));
+            }
+            _ => index += 1,
+        }
+    }
+    None
+}
+
+fn write_json(path: &str, value: &impl serde::Serialize) -> i32 {
+    match serde_json::to_string_pretty(value) {
+        Ok(text) => match fs::write(path, text + "\n") {
+            Ok(()) => 0,
+            Err(err) => {
+                eprintln!("{err}");
+                1
+            }
+        },
+        Err(err) => {
+            eprintln!("{err}");
+            1
+        }
+    }
+}
+
+fn write_self_check(path: &std::path::Path) -> Result<(), String> {
+    let report = serde_json::json!({
+        "audio": audio::probe(),
+        "media": media::probe(),
+        "brightness": brightness::list_monitors(),
+        "perf": perf::probe(),
+    });
+    let text = serde_json::to_string_pretty(&report).map_err(|err| err.to_string())?;
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent).map_err(|err| err.to_string())?;
+        }
+    }
+    fs::write(path, text).map_err(|err| err.to_string())
+}
