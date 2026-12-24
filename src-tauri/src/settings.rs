@@ -304,7 +304,7 @@ mod tests {
 
     #[test]
     fn desktop_overlay_is_off_by_default_and_legacy_settings_migrate() {
-        let settings = decode_settings(r#"{\"theme\":\"dark\"}"#).unwrap();
+        let settings = decode_settings(r#"{"theme":"dark"}"#).unwrap();
         assert!(!settings.desktop.enabled);
         assert!(settings.desktop.topbar);
         assert!(settings.desktop.dock);
