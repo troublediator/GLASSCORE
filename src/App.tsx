@@ -49,6 +49,14 @@ export function App() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!label) return;
+    document.documentElement.dataset.window = label;
+    return () => {
+      delete document.documentElement.dataset.window;
+    };
+  }, [label]);
+
   if (!label) return <div className="boot">GLASSCORE</div>;
 
   return (
