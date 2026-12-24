@@ -21,7 +21,14 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 - Startup is the current-user Run key. Shortcuts are `RegisterHotKey`
 - Missing hardware stays visible in the UI
 
-## Desktop overlay work in progress\n\n- Added separate topbar and Dock webview windows, both hidden by default.\n- Added an opt-in Desktop section in Settings and a one-click tray toggle.\n- The overlay does not hide the Windows taskbar or replace Explorer. Widgets share the existing CPU, memory, network and media data.\n- Windows build and interactive desktop placement still require CI and manual verification before this is called complete.\n\n## This round
+## Desktop overlay work in progress
+
+- Added separate topbar and Dock webview windows, both hidden by default.
+- Added an opt-in Desktop section in Settings and a one-click tray toggle.
+- The overlay does not hide the Windows taskbar or replace Explorer. Widgets share the existing CPU, memory, network and media data.
+- Windows build and interactive desktop placement still require CI and manual verification before this is called complete.
+
+## This round
 
 - Media session ids stay on app and title. A duplicate pair gets a stable suffix, and transport uses that same id. A poll that omits album art keeps the art already shown
 - Music shows a clearer empty state, marks the selected session, and drops a scrub position when the session changes
