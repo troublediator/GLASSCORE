@@ -6,10 +6,11 @@ use crate::util::lock;
 
 const TOPBAR_HEIGHT: f64 = 44.0;
 const DOCK_WIDTH: f64 = 760.0;
-const DOCK_HEIGHT: f64 = 156.0;
+const DOCK_HEIGHT_WIDGETS: f64 = 156.0;
+const DOCK_HEIGHT_COMPACT: f64 = 88.0;
 const DOCK_MARGIN: f64 = 10.0;
 
-pub fn place(app: &AppHandle) -> Result<(), String> {
+pub fn place(app: &AppHandle, widgets_enabled: bool) -> Result<(), String> {
     let reference = app
         .get_webview_window("main")
         .or_else(|| app.get_webview_window("topbar"))
@@ -36,7 +37,8 @@ pub fn place(app: &AppHandle) -> Result<(), String> {
 
     if let Some(dock) = app.get_webview_window("dock") {
         let width = (DOCK_WIDTH * scale).round().max(1.0).min(area.size.width as f64) as u32;
-        let height = (DOCK_HEIGHT * scale).round().max(1.0).min(area.size.height as f64) as u32;
+        let requested_height = if widgets_enabled { DOCK_HEIGHT_WIDGETS } else { DOCK_HEIGHT_COMPACT };
+        let height = (requested_height * scale).round().max(1.0).min(area.size.height as f64) as u32;
         let margin = ((DOCK_MARGIN * scale).round() as u32).min(area.size.height.saturating_sub(height)) as i32;
         let x = area.position.x + (area.size.width as i32 - width as i32) / 2;
         let y = area.position.y + area.size.height as i32 - height as i32 - margin;
@@ -51,7 +53,7 @@ pub fn place(app: &AppHandle) -> Result<(), String> {
 
 pub fn apply(app: &AppHandle, settings: &Settings) -> Result<(), String> {
     if settings.desktop.enabled {
-        place(app)?;
+        place(app, settings.desktop.widgets)?;
     }
     for (label, enabled) in [
         ("topbar", settings.desktop.enabled && settings.desktop.topbar),
