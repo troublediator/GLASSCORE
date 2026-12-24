@@ -2,6 +2,7 @@ mod audio;
 mod autostart;
 mod brightness;
 mod commands;
+mod desktop_overlay;
 mod focus;
 mod hotkeys;
 mod island;
@@ -77,6 +78,7 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
     let log_path = dir.join("glasscore.log");
     let events_path = dir.join("events.json");
     let loaded = settings::load_settings(&path);
+    let loaded_for_overlay = loaded.clone();
     if let Err(err) = autostart::set_enabled(loaded.general.start_with_windows) {
         logutil::log_line(&log_path, &err);
     }
@@ -114,6 +116,7 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
         Err(err) => logutil::log_line(&log_path, &format!("Tray icon was not created: {err}")),
     }
     island::place(&handle);
+    desktop_overlay::apply(&handle, &loaded_for_overlay).map_err(std::io::Error::other)?;
     island::spawn(handle.clone());
     sampler::spawn(handle.clone());
     notifications::record(&handle, "info", "GLASSCORE started", "The control center is running.");
