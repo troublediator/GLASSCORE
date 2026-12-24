@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add an opt-in desktop overlay with a translucent top bar, Dock and live CPU, memory, network and now-playing widgets.
+- Keep the native Windows taskbar and Explorer untouched; overlay windows are separate, hidden by default, and can be disabled from Settings or the tray.
+- Position the overlay on the primary monitor work area and reduce the Dock footprint when widgets are disabled.
+
 ## 0.9.0
 
 First installable GLASSCORE build.
