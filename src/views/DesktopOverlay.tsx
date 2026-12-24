@@ -24,7 +24,7 @@ export function DesktopOverlay({ label }: { label: Extract<WindowLabel, "topbar"
   const currentMedia = desktop.media?.sessions.find(
     (session) => session.id === desktop.media?.currentId,
   );
-  const cpu = desktop.perf ? formatPercent(desktop.perf.cpuPercent) : "—";
+  const cpu = desktop.perf ? formatPercent(desktop.perf.cpuPercent) : "n/a";
   const ram = desktop.perf
     ? `${formatBytes(desktop.perf.ramUsed)} / ${formatBytes(desktop.perf.ramTotal)}`
     : "Waiting for metrics";
@@ -68,7 +68,7 @@ export function DesktopOverlay({ label }: { label: Extract<WindowLabel, "topbar"
           </div>
           <div className="desktop-widget">
             <span className="desktop-widget-label">Memory</span>
-            <strong>{desktop.perf ? formatPercent((desktop.perf.ramUsed / Math.max(1, desktop.perf.ramTotal)) * 100) : "—"}</strong>
+            <strong>{desktop.perf ? formatPercent((desktop.perf.ramUsed / Math.max(1, desktop.perf.ramTotal)) * 100)  : "n/a"}</strong>
             <span className="desktop-widget-detail">{ram}</span>
           </div>
           <div className="desktop-widget">
