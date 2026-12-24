@@ -1,0 +1,47 @@
+name: Windows CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - name: TypeScript
+        run: npm run typecheck
+      - name: ESLint
+        run: npm run lint
+      - name: Frontend tests
+        run: npm test
+      - name: Frontend production build
+        run: npm run build
+      - name: Rust formatting
+        run: cargo fmt --all -- --check
+        working-directory: src-tauri
+      - name: Rust tests
+        run: cargo test --workspace --locked
+        working-directory: src-tauri
+      - name: Compile Tauri application without bundling
+        run: npm run tauri build -- --no-bundle
