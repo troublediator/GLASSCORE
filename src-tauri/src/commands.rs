@@ -104,7 +104,20 @@ fn ui_ready(app: AppHandle, window: WebviewWindow, state: State<AppState>) -> Re
     if window.label() == "main" && show_main {
         window.show().map_err(|err| err.to_string())?;
     }
-    desktop_overlay::apply(&app, &settings)?;
+    if window.label() == "topbar" {
+        if show_topbar {
+            window.show().map_err(|err| err.to_string())?;
+        } else {
+            window.hide().map_err(|err| err.to_string())?;
+        }
+    }
+    if window.label() == "dock" {
+        if show_dock {
+            window.show().map_err(|err| err.to_string())?;
+        } else {
+            window.hide().map_err(|err| err.to_string())?;
+        }
+    }
     Ok(UiReady {
         show_main,
         show_island,
