@@ -26,7 +26,7 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 - Added separate topbar and Dock webview windows, both hidden by default.
 - Added an opt-in Desktop section in Settings and a one-click tray toggle.
 - The overlay does not hide the Windows taskbar or replace Explorer. Widgets share the existing CPU, memory, network and media data.
-- Windows build and interactive desktop placement still require CI and manual verification before this is called complete.
+- Windows CI is now configured on main; the overlay PR still needs a successful Windows run and manual verification of placement, focus and recovery before this is called complete.
 
 ## This round
 
