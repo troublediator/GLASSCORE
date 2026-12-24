@@ -78,6 +78,7 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
     let log_path = dir.join("glasscore.log");
     let events_path = dir.join("events.json");
     let loaded = settings::load_settings(&path);
+    let overlay_widgets = loaded.desktop.widgets;
     if let Err(err) = autostart::set_enabled(loaded.general.start_with_windows) {
         logutil::log_line(&log_path, &err);
     }
@@ -115,7 +116,7 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
         Err(err) => logutil::log_line(&log_path, &format!("Tray icon was not created: {err}")),
     }
     island::place(&handle);
-    desktop_overlay::place(&handle).map_err(std::io::Error::other)?;
+    desktop_overlay::place(&handle, overlay_widgets).map_err(std::io::Error::other)?;
     island::spawn(handle.clone());
     sampler::spawn(handle.clone());
     notifications::record(&handle, "info", "GLASSCORE started", "The control center is running.");
