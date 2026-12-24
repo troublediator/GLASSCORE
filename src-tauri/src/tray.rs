@@ -4,6 +4,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{App, AppHandle, Emitter, Manager};
 
 use crate::system;
+use crate::desktop_overlay;
 
 fn tray_err(err: tauri::Error) -> String {
     err.to_string()
@@ -13,13 +14,14 @@ pub fn install(app: &App) -> Result<(), String> {
     let open = MenuItem::with_id(app, "open", "Open GLASSCORE", true, None::<&str>).map_err(tray_err)?;
     let island = MenuItem::with_id(app, "island", "Show/Hide Island", true, None::<&str>).map_err(tray_err)?;
     let center = MenuItem::with_id(app, "center", "Control Center", true, None::<&str>).map_err(tray_err)?;
+    let desktop = MenuItem::with_id(app, "desktop", "Toggle Desktop Overlay", true, None::<&str>).map_err(tray_err)?;
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>).map_err(tray_err)?;
     let restart = MenuItem::with_id(app, "restart", "Restart", true, None::<&str>).map_err(tray_err)?;
     let exit = MenuItem::with_id(app, "exit", "Exit", true, None::<&str>).map_err(tray_err)?;
     let separator = PredefinedMenuItem::separator(app).map_err(tray_err)?;
     let menu = Menu::with_items(
         app,
-        &[&open, &island, &center, &settings, &separator, &restart, &exit],
+        &[&open, &island, &center, &desktop, &settings, &separator, &restart, &exit],
     )
     .map_err(tray_err)?;
     let icon = Image::from_bytes(include_bytes!("../icons/icon.png")).map_err(tray_err)?;
@@ -32,6 +34,13 @@ pub fn install(app: &App) -> Result<(), String> {
             "open" | "center" => show_main(app, "overview"),
             "settings" => show_main(app, "settings"),
             "island" => toggle_island(app),
+            "desktop" => {
+                if let Err(err) = desktop_overlay::toggle(app) {
+                    if let Some(state) = app.try_state::<crate::state::AppState>() {
+                        crate::logutil::log_line(&state.log_path, &err);
+                    }
+                }
+            },
             "restart" => {
                 let _ = system::restart_current_process();
                 app.exit(0);
