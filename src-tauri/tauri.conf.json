@@ -42,6 +42,40 @@
         "shadow": false,
         "visible": false,
         "focus": false
+      },
+      {
+        "label": "topbar",
+        "title": "GLASSCORE Desktop Top Bar",
+        "width": 1920,
+        "height": 48,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "closable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": false,
+        "focus": false
+      },
+      {
+        "label": "dock",
+        "title": "GLASSCORE Desktop Dock",
+        "width": 760,
+        "height": 138,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "closable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": false,
+        "focus": false
       }
     ],
     "security": {
