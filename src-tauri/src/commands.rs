@@ -88,6 +88,7 @@ fn settings_set(app: AppHandle, state: State<AppState>, settings: Settings) -> R
     settings::save_settings(&state.path, &next)?;
     *lock(&state.settings) = next.clone();
     desktop_overlay::apply(&app, &next)?;
+    app.emit("settings-updated", next.clone()).map_err(|err| err.to_string())?;
     Ok(next)
 }
 
