@@ -93,7 +93,7 @@ fn settings_set(app: AppHandle, state: State<AppState>, settings: Settings) -> R
 }
 
 #[tauri::command]
-fn ui_ready(window: WebviewWindow, state: State<AppState>) -> Result<UiReady, String> {
+fn ui_ready(app: AppHandle, window: WebviewWindow, state: State<AppState>) -> Result<UiReady, String> {
     let settings = lock(&state.settings).clone();
     let show_island = settings.island.enabled;
     let show_main = !state.autostart_launch && !settings.general.start_minimized;
@@ -107,6 +107,7 @@ fn ui_ready(window: WebviewWindow, state: State<AppState>) -> Result<UiReady, St
     }
     if window.label() == "topbar" {
         if show_topbar {
+            desktop_overlay::place(&app, settings.desktop.widgets)?;
             window.show().map_err(|err| err.to_string())?;
         } else {
             window.hide().map_err(|err| err.to_string())?;
@@ -114,6 +115,7 @@ fn ui_ready(window: WebviewWindow, state: State<AppState>) -> Result<UiReady, St
     }
     if window.label() == "dock" {
         if show_dock {
+            desktop_overlay::place(&app, settings.desktop.widgets)?;
             window.show().map_err(|err| err.to_string())?;
         } else {
             window.hide().map_err(|err| err.to_string())?;
