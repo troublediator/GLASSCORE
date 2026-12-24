@@ -78,6 +78,26 @@ impl Default for IslandSettings {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+pub struct DesktopSettings {
+    pub enabled: bool,
+    pub topbar: bool,
+    pub dock: bool,
+    pub widgets: bool,
+}
+
+impl Default for DesktopSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            topbar: true,
+            dock: true,
+            widgets: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct AudioSettings {
     pub show_system_sounds: bool,
 }
@@ -144,6 +164,7 @@ pub struct Settings {
     pub appearance: Appearance,
     pub general: General,
     pub island: IslandSettings,
+    pub desktop: DesktopSettings,
     pub audio: AudioSettings,
     pub performance: PerformanceSettings,
     pub notifications: NotificationSettings,
@@ -158,6 +179,7 @@ impl Default for Settings {
             appearance: Appearance::default(),
             general: General::default(),
             island: IslandSettings::default(),
+            desktop: DesktopSettings::default(),
             audio: AudioSettings::default(),
             performance: PerformanceSettings::default(),
             notifications: NotificationSettings::default(),
@@ -278,6 +300,15 @@ mod tests {
     fn bom_prefixed_json_still_loads() {
         let settings = decode_settings("\u{feff}{\"theme\":\"light\"}").unwrap();
         assert_eq!(settings.theme, Theme::Light);
+    }
+
+    #[test]
+    fn desktop_overlay_is_off_by_default_and_legacy_settings_migrate() {
+        let settings = decode_settings(r#"{\"theme\":\"dark\"}"#).unwrap();
+        assert!(!settings.desktop.enabled);
+        assert!(settings.desktop.topbar);
+        assert!(settings.desktop.dock);
+        assert!(settings.desktop.widgets);
     }
 
     #[test]
