@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use crate::autostart;
 use crate::brightness;
+use crate::desktop_overlay;
 use crate::island;
 use crate::logutil::log_line;
 use crate::notifications;
@@ -17,6 +18,8 @@ use crate::util::lock;
 struct UiReady {
     show_main: bool,
     show_island: bool,
+    show_topbar: bool,
+    show_dock: bool,
 }
 
 #[derive(Deserialize)]
@@ -84,23 +87,29 @@ fn settings_set(app: AppHandle, state: State<AppState>, settings: Settings) -> R
     }
     settings::save_settings(&state.path, &next)?;
     *lock(&state.settings) = next.clone();
+    desktop_overlay::apply(&app, &next)?;
     Ok(next)
 }
 
 #[tauri::command]
-fn ui_ready(window: WebviewWindow, state: State<AppState>) -> Result<UiReady, String> {
+fn ui_ready(app: AppHandle, window: WebviewWindow, state: State<AppState>) -> Result<UiReady, String> {
     let settings = lock(&state.settings).clone();
     let show_island = settings.island.enabled;
     let show_main = !state.autostart_launch && !settings.general.start_minimized;
+    let show_topbar = settings.desktop.enabled && settings.desktop.topbar;
+    let show_dock = settings.desktop.enabled && settings.desktop.dock;
     if window.label() == "island" && show_island {
         window.show().map_err(|err| err.to_string())?;
     }
     if window.label() == "main" && show_main {
         window.show().map_err(|err| err.to_string())?;
     }
+    desktop_overlay::apply(&app, &settings)?;
     Ok(UiReady {
         show_main,
         show_island,
+        show_topbar,
+        show_dock,
     })
 }
 
@@ -260,6 +269,26 @@ fn system_lock() -> Result<(), String> {
 }
 
 #[tauri::command]
+fn desktop_overlay_toggle(app: AppHandle) -> Result<bool, String> {
+    desktop_overlay::toggle(&app)
+}
+
+#[tauri::command]
+fn window_open_main(app: AppHandle, page: String) -> Result<(), String> {
+    if !matches!(
+        page.as_str(),
+        "overview" | "music" | "audio" | "display" | "performance" | "notifications" | "settings"
+    ) {
+        return Err("Unknown GLASSCORE page.".into());
+    }
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| "The control center window is missing.".to_string())?;
+    crate::focus::reveal(&window);
+    app.emit("navigate", page).map_err(|err| err.to_string())
+}
+
+#[tauri::command]
 fn window_minimize(window: WebviewWindow) -> Result<(), String> {
     window.minimize().map_err(|err| err.to_string())
 }
@@ -290,6 +319,7 @@ pub fn attach(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry>
     builder.invoke_handler(tauri::generate_handler![
         about_info,
         app_quit,
+        desktop_overlay_toggle,
         app_restart,
         audio_peaks,
         audio_set_mute,
@@ -318,6 +348,7 @@ pub fn attach(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry>
         ui_ready,
         window_hide,
         window_minimize,
+        window_open_main,
     ])
 }
 
