@@ -48,7 +48,7 @@ export function DesktopOverlay({ label }: { label: Extract<WindowLabel, "topbar"
         </div>
         <div className="desktop-topbar-status">
           <span title="CPU usage">CPU {cpu}</span>
-          <span title="Output volume">{volume === null || volume === undefined ? "VOL —" : `VOL ${Math.round(volume)}%`}</span>
+          <span title="Output volume">{volume === null || volume === undefined ? "VOL n/a" : `VOL ${Math.round(volume)}%`}</span>
           <span>{date}</span>
           <strong>{clock}</strong>
           <button type="button" className="desktop-control-button" onClick={() => void desktop.openMain("overview")} aria-label="Open Control Center">⌘</button>
@@ -73,7 +73,7 @@ export function DesktopOverlay({ label }: { label: Extract<WindowLabel, "topbar"
           </div>
           <div className="desktop-widget">
             <span className="desktop-widget-label">Network</span>
-            <strong>↓ {desktop.perf ? formatBps(desktop.perf.netDownBps) : "—"}</strong>
+            <strong>↓ {desktop.perf ? formatBps(desktop.perf.netDownBps) : "n/a"}</strong>
             <span className="desktop-widget-detail">↑ {desktop.perf ? formatBps(desktop.perf.netUpBps) : "—"}</span>
           </div>
           <div className="desktop-widget desktop-widget-media">
