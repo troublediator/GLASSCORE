@@ -167,6 +167,16 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
         );
         unlisten.push(await listen<AppEvent[]>("notifications", (event) => setEvents(event.payload)));
         unlisten.push(
+          await listen<Settings>("settings-updated", (event) => {
+            setSettings(event.payload);
+            applyAppearance(
+              event.payload.theme,
+              event.payload.appearance.reducedMotion,
+              event.payload.appearance.opacity,
+            );
+          }),
+        );
+        unlisten.push(
           await listen<ShellVisibility>("shell-visibility", (event) => {
             setMainVisible(event.payload.mainVisible);
           }),
