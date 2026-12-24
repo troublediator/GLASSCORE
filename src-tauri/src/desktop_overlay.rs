@@ -37,7 +37,7 @@ pub fn place(app: &AppHandle) -> Result<(), String> {
     if let Some(dock) = app.get_webview_window("dock") {
         let width = (DOCK_WIDTH * scale).round().max(1.0).min(area.size.width as f64) as u32;
         let height = (DOCK_HEIGHT * scale).round().max(1.0).min(area.size.height as f64) as u32;
-        let margin = (DOCK_MARGIN * scale).round() as i32;
+        let margin = ((DOCK_MARGIN * scale).round() as u32).min(area.size.height.saturating_sub(height)) as i32;
         let x = area.position.x + (area.size.width as i32 - width as i32) / 2;
         let y = area.position.y + area.size.height as i32 - height as i32 - margin;
         dock.set_size(PhysicalSize::new(width, height))
