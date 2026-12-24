@@ -1,6 +1,6 @@
 # GLASSCORE
 
-GLASSCORE is a Windows control center: a floating island plus a glass panel for volume, media, brightness, and performance. It talks to Windows directly. Controls that the machine cannot perform say so.
+GLASSCORE is a Windows control center with a floating island and an optional macOS-inspired desktop overlay. The overlay adds a glass top bar, Dock and live CPU, memory, network and now-playing widgets. It is disabled by default and talks to Windows directly. Controls that the machine cannot perform say so.
 
 ## What it controls
 
@@ -9,9 +9,10 @@ GLASSCORE is a Windows control center: a floating island plus a glass panel for 
 - Monitor brightness through DDC/CI, and internal panels through WMI when Windows exposes them
 - CPU, memory, network, GPU engine counters, and ACPI thermal zones when they exist
 - A tray icon, current-user startup, and two global shortcuts
+- An optional top bar and Dock on the primary monitor, with a one-click tray recovery toggle
 - Settings kept in your user profile
 
-Closing the window hides GLASSCORE. Quit from the tray.
+Closing the window hides GLASSCORE. Quit from the tray. The overlay never replaces Explorer or hides the native Windows taskbar; if GLASSCORE exits unexpectedly, the native shell remains available.
 
 ## Requirements
 
