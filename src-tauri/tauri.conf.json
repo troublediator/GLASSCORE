@@ -94,7 +94,7 @@
     "publisher": "trbd Dev",
     "copyright": "Copyright 2026 trbd Dev",
     "shortDescription": "Windows control center",
-    "longDescription": "GLASSCORE is a Windows control center for audio, media, brightness, and performance.",
+    "longDescription": "GLASSCORE is a Windows control center with an optional desktop overlay for audio, media, brightness, performance, and desktop widgets.",
     "windows": {
       "nsis": {
         "installMode": "currentUser",
