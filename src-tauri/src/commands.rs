@@ -92,7 +92,7 @@ fn settings_set(app: AppHandle, state: State<AppState>, settings: Settings) -> R
 }
 
 #[tauri::command]
-fn ui_ready(app: AppHandle, window: WebviewWindow, state: State<AppState>) -> Result<UiReady, String> {
+fn ui_ready(window: WebviewWindow, state: State<AppState>) -> Result<UiReady, String> {
     let settings = lock(&state.settings).clone();
     let show_island = settings.island.enabled;
     let show_main = !state.autostart_launch && !settings.general.start_minimized;
