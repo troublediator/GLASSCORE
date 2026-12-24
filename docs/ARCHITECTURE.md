@@ -13,7 +13,8 @@ audio thread ── Core Audio (WASAPI)
 media thread ── GSMTC (WinRT)
 sampler thread ── sysinfo, PDH, optional WMI temperatures
 hotkey thread ── RegisterHotKey
-island thread ── cursor hit testing, position save\ndesktop overlay ── topbar and dock window placement
+island thread ── cursor hit testing, position save
+desktop overlay ── topbar and dock window placement
 ```
 
 Commands that touch COM or WinRT run on a dedicated thread so the UI thread does not own the apartment. The command waits, with a timeout, for that thread to answer.
