@@ -6,7 +6,7 @@ use crate::util::lock;
 
 const TOPBAR_HEIGHT: f64 = 44.0;
 const DOCK_WIDTH: f64 = 760.0;
-const DOCK_HEIGHT: f64 = 138.0;
+const DOCK_HEIGHT: f64 = 156.0;
 const DOCK_MARGIN: f64 = 10.0;
 
 pub fn place(app: &AppHandle) -> Result<(), String> {
@@ -35,8 +35,8 @@ pub fn place(app: &AppHandle) -> Result<(), String> {
     }
 
     if let Some(dock) = app.get_webview_window("dock") {
-        let width = (DOCK_WIDTH * scale).round().max(1.0) as u32;
-        let height = (DOCK_HEIGHT * scale).round().max(1.0) as u32;
+        let width = (DOCK_WIDTH * scale).round().max(1.0).min(area.size.width as f64) as u32;
+        let height = (DOCK_HEIGHT * scale).round().max(1.0).min(area.size.height as f64) as u32;
         let margin = (DOCK_MARGIN * scale).round() as i32;
         let x = area.position.x + (area.size.width as i32 - width as i32) / 2;
         let y = area.position.y + area.size.height as i32 - height as i32 - margin;
