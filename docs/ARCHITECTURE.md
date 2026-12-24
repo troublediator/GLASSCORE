@@ -1,6 +1,6 @@
 # Architecture
 
-GLASSCORE is a Tauri 2 application. The interface is React, TypeScript, and Vite. The Windows integration is Rust. Two webviews share one process: `main` (the control center) and `island` (the floating card).
+GLASSCORE is a Tauri 2 application. The interface is React, TypeScript, and Vite. The Windows integration is Rust. Four webviews share one process: `main` (the control center), `island` (the floating card), `topbar`, and `dock`. The top bar and Dock are separate transparent windows, disabled by default and positioned within the primary monitor work area.
 
 ## Process
 
@@ -13,7 +13,7 @@ audio thread ── Core Audio (WASAPI)
 media thread ── GSMTC (WinRT)
 sampler thread ── sysinfo, PDH, optional WMI temperatures
 hotkey thread ── RegisterHotKey
-island thread ── cursor hit testing, position save
+island thread ── cursor hit testing, position save\ndesktop overlay ── topbar and dock window placement
 ```
 
 Commands that touch COM or WinRT run on a dedicated thread so the UI thread does not own the apartment. The command waits, with a timeout, for that thread to answer.
@@ -36,7 +36,7 @@ Volume changes from GLASSCORE return immediately. Hardware keys are picked up on
 
 ## Security
 
-The webview cannot open files, spawn shells, or call arbitrary URLs. System links are a fixed set: sound settings, display settings, the volume mixer, and Task Manager. Brightness and volume values are range-checked. Shortcut strings are parsed before they are registered. Tauri capabilities allow window dragging, events, and the GLASSCORE commands only.
+The webview cannot open files, spawn shells, or call arbitrary URLs. The desktop overlay does not replace Explorer, hide the native taskbar, or modify Windows shell settings. System links are a fixed set: sound settings, display settings, the volume mixer, and Task Manager. Brightness and volume values are range-checked. Shortcut strings are parsed before they are registered. Tauri capabilities allow window dragging, events, and the GLASSCORE commands only.
 
 ## UI
 
