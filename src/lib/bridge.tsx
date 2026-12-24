@@ -27,7 +27,7 @@ import type {
 } from "./types";
 import { isPage } from "./types";
 
-export type WindowLabel = "main" | "island" | "browser";
+export type WindowLabel = "main" | "island" | "browser" | "topbar" | "dock";
 
 interface DesktopContextValue {
   label: WindowLabel;
@@ -62,6 +62,8 @@ interface DesktopContextValue {
   toggleIsland: () => Promise<void>;
   resetIsland: () => Promise<void>;
   openSystem: (target: "sound" | "display" | "volumeMixer" | "taskManager") => Promise<void>;
+  openMain: (page: PageId) => Promise<void>;
+  toggleDesktopOverlay: () => Promise<boolean>;
   lock: () => Promise<void>;
   minimize: () => Promise<void>;
   hideWindow: () => Promise<void>;
@@ -332,6 +334,21 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
           await api.islandResetPosition();
         } catch (error) {
           fail(error);
+        }
+      },
+      openMain: async (targetPage) => {
+        try {
+          await api.windowOpenMain(targetPage);
+        } catch (error) {
+          fail(error);
+        }
+      },
+      toggleDesktopOverlay: async () => {
+        try {
+          return await api.desktopOverlayToggle();
+        } catch (error) {
+          fail(error);
+          return false;
         }
       },
       openSystem: async (target) => {
