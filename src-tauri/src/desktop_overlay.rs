@@ -1,4 +1,4 @@
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
 
 use crate::settings::{self, Settings};
 use crate::state::AppState;
@@ -78,5 +78,6 @@ pub fn toggle(app: &AppHandle) -> Result<bool, String> {
     settings::save_settings(&state.path, &next)?;
     *lock(&state.settings) = next.clone();
     apply(app, &next)?;
+    app.emit("settings-updated", next.clone()).map_err(|err| err.to_string())?;
     Ok(next.desktop.enabled)
 }
