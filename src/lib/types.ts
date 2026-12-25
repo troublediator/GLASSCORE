@@ -27,6 +27,12 @@ export interface Settings {
     x: number | null;
     y: number | null;
   };
+  desktop: {
+    enabled: boolean;
+    topbar: boolean;
+    dock: boolean;
+    widgets: boolean;
+  };
   audio: {
     showSystemSounds: boolean;
   };
@@ -181,6 +187,8 @@ export interface VolumeEvent {
 export interface UiReady {
   showMain: boolean;
   showIsland: boolean;
+  showTopbar: boolean;
+  showDock: boolean;
 }
 
 export interface HitRect {

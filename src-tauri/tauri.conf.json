@@ -42,6 +42,40 @@
         "shadow": false,
         "visible": false,
         "focus": false
+      },
+      {
+        "label": "topbar",
+        "title": "GLASSCORE Desktop Top Bar",
+        "width": 1920,
+        "height": 48,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "closable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": false,
+        "focus": false
+      },
+      {
+        "label": "dock",
+        "title": "GLASSCORE Desktop Dock",
+        "width": 760,
+        "height": 156,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "closable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": false,
+        "focus": false
       }
     ],
     "security": {
@@ -60,7 +94,7 @@
     "publisher": "trbd Dev",
     "copyright": "Copyright 2026 trbd Dev",
     "shortDescription": "Windows control center",
-    "longDescription": "GLASSCORE is a Windows control center for audio, media, brightness, and performance.",
+    "longDescription": "GLASSCORE is a Windows control center with an optional desktop overlay for audio, media, brightness, performance, and desktop widgets.",
     "windows": {
       "nsis": {
         "installMode": "currentUser",

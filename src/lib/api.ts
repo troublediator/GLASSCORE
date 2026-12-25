@@ -55,6 +55,8 @@ export const api = {
     call<void>("system_open", { target }),
   systemLock: () => call<void>("system_lock"),
   windowMinimize: () => call<void>("window_minimize"),
+  windowOpenMain: (page: string) => call<void>("window_open_main", { page }),
+  desktopOverlayToggle: () => call<boolean>("desktop_overlay_toggle"),
   windowHide: () => call<void>("window_hide"),
   appRestart: () => call<void>("app_restart"),
   appQuit: () => call<void>("app_quit"),

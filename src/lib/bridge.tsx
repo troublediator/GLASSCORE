@@ -27,7 +27,7 @@ import type {
 } from "./types";
 import { isPage } from "./types";
 
-export type WindowLabel = "main" | "island" | "browser";
+export type WindowLabel = "main" | "island" | "browser" | "topbar" | "dock";
 
 interface DesktopContextValue {
   label: WindowLabel;
@@ -62,6 +62,8 @@ interface DesktopContextValue {
   toggleIsland: () => Promise<void>;
   resetIsland: () => Promise<void>;
   openSystem: (target: "sound" | "display" | "volumeMixer" | "taskManager") => Promise<void>;
+  openMain: (page: PageId) => Promise<void>;
+  toggleDesktopOverlay: () => Promise<boolean>;
   lock: () => Promise<void>;
   minimize: () => Promise<void>;
   hideWindow: () => Promise<void>;
@@ -164,6 +166,16 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
           }),
         );
         unlisten.push(await listen<AppEvent[]>("notifications", (event) => setEvents(event.payload)));
+        unlisten.push(
+          await listen<Settings>("settings-updated", (event) => {
+            setSettings(event.payload);
+            applyAppearance(
+              event.payload.theme,
+              event.payload.appearance.reducedMotion,
+              event.payload.appearance.opacity,
+            );
+          }),
+        );
         unlisten.push(
           await listen<ShellVisibility>("shell-visibility", (event) => {
             setMainVisible(event.payload.mainVisible);
@@ -332,6 +344,21 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
           await api.islandResetPosition();
         } catch (error) {
           fail(error);
+        }
+      },
+      openMain: async (targetPage) => {
+        try {
+          await api.windowOpenMain(targetPage);
+        } catch (error) {
+          fail(error);
+        }
+      },
+      toggleDesktopOverlay: async () => {
+        try {
+          return await api.desktopOverlayToggle();
+        } catch (error) {
+          fail(error);
+          return false;
         }
       },
       openSystem: async (target) => {

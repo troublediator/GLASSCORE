@@ -12,6 +12,7 @@ export const defaultSettings: Settings = {
     x: null,
     y: null,
   },
+  desktop: { enabled: false, topbar: true, dock: true, widgets: true },
   audio: { showSystemSounds: false },
   performance: { activeMs: 1000, compactMs: 2000, showProcesses: true },
   notifications: { enabled: true },

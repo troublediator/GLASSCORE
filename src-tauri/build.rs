@@ -2,6 +2,7 @@ fn main() {
     let attributes = tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "about_info",
+            "desktop_overlay_toggle",
             "app_quit",
             "app_restart",
             "audio_peaks",
@@ -30,6 +31,7 @@ fn main() {
             "system_open",
             "ui_ready",
             "window_hide",
+            "window_open_main",
             "window_minimize",
         ]),
     );

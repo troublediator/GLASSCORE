@@ -106,6 +106,15 @@ export function validateSettings(settings: Settings): string | null {
   if (compact < active) {
     return "The quiet interval cannot be shorter than the active interval.";
   }
+  const desktopFlags = [
+    settings.desktop.enabled,
+    settings.desktop.topbar,
+    settings.desktop.dock,
+    settings.desktop.widgets,
+  ];
+  if (desktopFlags.some((value) => typeof value !== "boolean")) {
+    return "Desktop overlay settings must be enabled or disabled.";
+  }
   const themes = ["dark", "light", "pure", "midnight", "system"];
   if (!themes.includes(settings.theme)) return "Choose one of the GLASSCORE themes.";
   const toggle = parseShortcut(settings.shortcuts.toggleIsland);

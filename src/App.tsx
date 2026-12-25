@@ -4,6 +4,7 @@ import { DesktopProvider, type WindowLabel } from "./lib/bridge";
 import { isTauri } from "./lib/tauri";
 import { Island } from "./views/Island";
 import { Shell } from "./views/Shell";
+import { DesktopOverlay } from "./views/DesktopOverlay";
 
 interface BoundaryState {
   error: string | null;
@@ -41,7 +42,8 @@ export function App() {
       return;
     }
     try {
-      setLabel(getCurrentWindow().label === "island" ? "island" : "main");
+      const current = getCurrentWindow().label;
+      setLabel(current === "island" || current === "topbar" || current === "dock" ? current : "main");
     } catch {
       setLabel("main");
     }
@@ -52,7 +54,13 @@ export function App() {
   return (
     <Boundary>
       <DesktopProvider label={label === "browser" ? "main" : label}>
-        {label === "island" ? <Island /> : <Shell />}
+        {label === "island" ? (
+          <Island />
+        ) : label === "topbar" || label === "dock" ? (
+          <DesktopOverlay label={label} />
+        ) : (
+          <Shell />
+        )}
       </DesktopProvider>
     </Boundary>
   );

@@ -1,12 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "GLASSCORE main and island windows",
-  "windows": ["main", "island"],
+  "description": "GLASSCORE control center, island and optional desktop overlay windows",
+  "windows": ["main", "island", "topbar", "dock"],
   "permissions": [
     "core:event:default",
     "core:window:allow-start-dragging",
     "allow-about-info",
+    "allow-desktop-overlay-toggle",
     "allow-app-quit",
     "allow-app-restart",
     "allow-audio-peaks",
@@ -35,6 +36,7 @@
     "allow-system-open",
     "allow-ui-ready",
     "allow-window-hide",
-    "allow-window-minimize"
+    "allow-window-minimize",
+    "allow-window-open-main"
   ]
 }

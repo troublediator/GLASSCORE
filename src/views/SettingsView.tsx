@@ -8,10 +8,11 @@ import { validateSettings } from "../lib/validate";
 
 const THEMES: ThemeName[] = ["dark", "light", "pure", "midnight", "system"];
 
-type Section = "general" | "appearance" | "island" | "audio" | "performance" | "notifications" | "shortcuts" | "about";
+type Section = "general" | "desktop" | "appearance" | "island" | "audio" | "performance" | "notifications" | "shortcuts" | "about";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "general", label: "General" },
+  { id: "desktop", label: "Desktop" },
   { id: "appearance", label: "Appearance" },
   { id: "island", label: "Island" },
   { id: "audio", label: "Audio" },
@@ -134,6 +135,42 @@ export function SettingsView() {
             Restore defaults
           </button>
           <p className="note">Factory settings, except the island stays where you left it.</p>
+        </section>
+      ) : null}
+      {section === "desktop" ? (
+        <section className="stack">
+          <Toggle
+            label="Enable Desktop Overlay"
+            description="Adds an optional glass top bar, Dock and live widgets over the Windows desktop."
+            checked={settings.desktop.enabled}
+            onChange={(checked) => patch((current) => ({ ...current, desktop: { ...current.desktop, enabled: checked } }))}
+          />
+          {settings.desktop.enabled ? (
+            <>
+              <Toggle
+                label="Show Top Bar"
+                description="Clock, current media, CPU and output volume."
+                checked={settings.desktop.topbar}
+                onChange={(checked) => patch((current) => ({ ...current, desktop: { ...current.desktop, topbar: checked } }))}
+              />
+              <Toggle
+                label="Show Dock"
+                description="Quick access to Control Center pages."
+                checked={settings.desktop.dock}
+                onChange={(checked) => patch((current) => ({ ...current, desktop: { ...current.desktop, dock: checked } }))}
+              />
+              <Toggle
+                label="Show Desktop Widgets"
+                description="Live CPU, memory, network and now-playing cards above the Dock."
+                checked={settings.desktop.widgets}
+                onChange={(checked) => patch((current) => ({ ...current, desktop: { ...current.desktop, widgets: checked } }))}
+              />
+            </>
+          ) : null}
+          <p className="note">
+            GLASSCORE never replaces Explorer, hides the Windows taskbar or changes the Windows shell.
+            The native taskbar stays available. You can turn this overlay off from the GLASSCORE tray menu.
+          </p>
         </section>
       ) : null}
       {section === "appearance" ? (
