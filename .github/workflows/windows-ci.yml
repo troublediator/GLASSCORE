@@ -10,7 +10,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,5 +44,14 @@ jobs:
       - name: Rust tests
         run: cargo test --workspace --locked
         working-directory: src-tauri
-      - name: Compile Tauri application without bundling
-        run: npm run tauri build -- --no-bundle
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+      - name: Build Windows NSIS installer
+        run: npm run tauri build -- --bundles nsis
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: GLASSCORE-Windows-NSIS
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
