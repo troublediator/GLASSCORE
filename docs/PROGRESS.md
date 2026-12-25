@@ -14,6 +14,7 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 - A second launch of the release build restored a hidden main window and made it the foreground window
 - Release process stays running, writes `settings.json`, stores an island position, and logs startup
 - Self-check on this VM: real CPU and RAM; audio, media, DDC, GPU counters, and ACPI temperatures reported as unavailable rather than invented
+- Optional desktop overlay merged into `main`; Windows CI passed on the exact source tree (TypeScript, ESLint, frontend tests/build, Rust tests, and Tauri compile)
 
 ## Decisions
 
@@ -21,12 +22,13 @@ Version 0.9.0 builds, tests, and packages. The NSIS installer is `release/GLASSC
 - Startup is the current-user Run key. Shortcuts are `RegisterHotKey`
 - Missing hardware stays visible in the UI
 
-## Desktop overlay work in progress
+## Desktop overlay
 
 - Added separate topbar and Dock webview windows, both hidden by default.
 - Added an opt-in Desktop section in Settings and a one-click tray toggle.
 - The overlay does not hide the Windows taskbar or replace Explorer. Widgets share the existing CPU, memory, network and media data.
-- Windows CI is now configured on main; the overlay PR still needs a successful Windows run and manual verification of placement, focus and recovery before this is called complete.
+- The overlay is limited to the primary monitor. The Dock floats above the work-area boundary and can cover the lower edge of application windows.
+- Automated Windows CI passed. Manual Windows QA remains required for multi-DPI positioning, focus behavior, taskbar overlap, and recovery after app restart.
 
 ## This round
 
