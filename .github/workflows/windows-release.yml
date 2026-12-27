@@ -1,0 +1,76 @@
+name: Windows stable release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-draft-release:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Frontend checks
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+          npm run build
+
+      - name: Rust workspace tests
+        working-directory: src-tauri
+        run: cargo test --workspace --locked
+
+      - name: Build Windows NSIS installer
+        run: npm run tauri build -- --bundles nsis
+
+      - name: Prepare release files and checksums
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD "release-assets"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $installerDir = Join-Path $PWD "src-tauri\target\release\bundle\nsis"
+          $installers = @(Get-ChildItem $installerDir -Filter *.exe -File)
+          if ($installers.Count -eq 0) {
+            throw "No NSIS installer was produced."
+          }
+          foreach ($installer in $installers) {
+            Copy-Item $installer.FullName (Join-Path $out $installer.Name) -Force
+          }
+          $lines = foreach ($file in (Get-ChildItem $out -File | Sort-Object Name)) {
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)"
+          }
+          $lines | Set-Content -Path (Join-Path $out "SHA256SUMS.txt") -Encoding utf8
+          Get-ChildItem $out | Format-Table Name, Length
+          Get-Content (Join-Path $out "SHA256SUMS.txt")
+
+      - name: Create draft GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: release-assets/*

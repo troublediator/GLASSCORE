@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE};
+use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -8,8 +8,11 @@ const VALUE_NAME: &str = "GLASSCORE";
 
 fn run_key() -> Result<RegKey, String> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    hkcu.open_subkey_with_flags(RUN_KEY, KEY_READ | KEY_SET_VALUE)
-        .map_err(|err| format!("Could not open the startup registry key: {err}"))
+    // The per-user Run key is not guaranteed to exist on fresh Windows profiles
+    // or clean CI runners. Creating it is safe and keeps startup toggles deterministic.
+    hkcu.create_subkey(RUN_KEY)
+        .map(|(key, _)| key)
+        .map_err(|err| format!("Could not open or create the startup registry key: {err}"))
 }
 
 pub fn set_enabled(enabled: bool) -> Result<(), String> {
