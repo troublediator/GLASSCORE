@@ -3,6 +3,10 @@ use std::process::Command;
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
+fn powershell_literal(value: &str) -> String {
+    value.replace("'", "''")
+}
+
 pub fn open_target(target: &str) -> Result<(), String> {
     match target {
         "sound" => open_settings("ms-settings:sound"),
@@ -38,7 +42,7 @@ pub fn lock_workstation() -> Result<(), String> {
 
 pub fn restart_current_process() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|err| err.to_string())?;
-    let path = exe.display().to_string().replace("'", "''");
+    let path = powershell_literal(&exe.display().to_string());
     let script = format!("Start-Sleep -Seconds 2; Start-Process -FilePath '{path}'");
     Command::new("powershell.exe")
         .args([
@@ -53,4 +57,25 @@ pub fn restart_current_process() -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|err| format!("Could not schedule a restart: {err}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::powershell_literal;
+
+    #[test]
+    fn powershell_literal_escapes_single_quotes() {
+        assert_eq!(
+            powershell_literal(r"C:\Users\O'Neil\GLASSCORE.exe"),
+            r"C:\Users\O''Neil\GLASSCORE.exe"
+        );
+    }
+
+    #[test]
+    fn powershell_literal_preserves_ordinary_paths() {
+        assert_eq!(
+            powershell_literal(r"C:\Program Files\GLASSCORE.exe"),
+            r"C:\Program Files\GLASSCORE.exe"
+        );
+    }
 }
