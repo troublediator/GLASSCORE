@@ -65,11 +65,17 @@ mod tests {
 
     #[test]
     fn powershell_literal_escapes_single_quotes() {
-        assert_eq!(powershell_literal(r"C:\Users\O'Neil\GLASSCORE.exe"), r"C:\Users\O''Neil\GLASSCORE.exe");
+        assert_eq!(
+            powershell_literal(r"C:\Users\O'Neil\GLASSCORE.exe"),
+            r"C:\Users\O''Neil\GLASSCORE.exe"
+        );
     }
 
     #[test]
     fn powershell_literal_preserves_ordinary_paths() {
-        assert_eq!(powershell_literal(r"C:\Program Files\GLASSCORE.exe"), r"C:\Program Files\GLASSCORE.exe");
+        assert_eq!(
+            powershell_literal(r"C:\Program Files\GLASSCORE.exe"),
+            r"C:\Program Files\GLASSCORE.exe"
+        );
     }
 }
