@@ -48,7 +48,7 @@ pub fn restart_current_process() -> Result<(), String> {
             "-Command",
             &script,
         ])
-        .creation_flags(CREATE_NO_WINDOW | DETACHED_PROCESS)
+        .creation_flags(CREATE_NO_WINDOW)
         .spawn()
         .map(|_| ())
         .map_err(|err| format!("Could not schedule a restart: {err}"))
