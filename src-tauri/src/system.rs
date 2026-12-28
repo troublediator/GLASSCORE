@@ -37,7 +37,7 @@ pub fn lock_workstation() -> Result<(), String> {
 
 pub fn restart_current_process() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|err| err.to_string())?;
-    let path = exe.display().to_string().replace(''', "''");
+    let path = exe.display().to_string().replace("'", "''");
     let script = format!("Start-Sleep -Seconds 2; Start-Process -FilePath '{path}'");
     Command::new("powershell.exe")
         .args([
