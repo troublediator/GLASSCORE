@@ -8,18 +8,18 @@ pub fn open_target(target: &str) -> Result<(), String> {
         "sound" => open_settings("ms-settings:sound"),
         "display" => open_settings("ms-settings:display"),
         "volumeMixer" => open_settings("ms-settings:apps-volume"),
-        "taskManager" => {
-            Command::new("taskmgr.exe")
-                .spawn()
-                .map(|_| ())
-                .map_err(|err| format!("Could not open Task Manager: {err}"))
-        }
+        "taskManager" => Command::new("taskmgr.exe")
+            .spawn()
+            .map(|_| ())
+            .map_err(|err| format!("Could not open Task Manager: {err}")),
         _ => Err("That system shortcut is not available.".into()),
     }
 }
 
 fn open_settings(uri: &str) -> Result<(), String> {
-    if !uri.starts_with("ms-settings:") || uri.chars().any(|ch| ch.is_whitespace() || ch == '"') {
+    if !uri.starts_with("ms-settings:")
+        || uri.chars().any(|ch| ch.is_whitespace() || ch == '"')
+    {
         return Err("Refused an unexpected settings link.".into());
     }
     Command::new("cmd.exe")
@@ -32,7 +32,8 @@ fn open_settings(uri: &str) -> Result<(), String> {
 
 pub fn lock_workstation() -> Result<(), String> {
     use windows::Win32::System::Shutdown::LockWorkStation;
-    unsafe { LockWorkStation() }.map_err(|err| format!("Windows refused to lock the workstation: {err}"))
+    unsafe { LockWorkStation() }
+        .map_err(|err| format!("Windows refused to lock the workstation: {err}"))
 }
 
 pub fn restart_current_process() -> Result<(), String> {
