@@ -19,8 +19,24 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   return invoke<T>(command, args);
 }
 
+async function settingsGet(): Promise<Settings> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    try {
+      return await call<Settings>("settings_get");
+    } catch (error) {
+      lastError = error;
+      if (!String(error).toLowerCase().includes("state not managed")) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+  throw lastError ?? new Error("GLASSCORE state did not become ready.");
+}
+
 export const api = {
-  settingsGet: () => call<Settings>("settings_get"),
+  settingsGet,
   settingsSet: (settings: Settings) => call<Settings>("settings_set", { settings }),
   uiReady: () => call<UiReady>("ui_ready"),
   audioSnapshot: () => call<AudioSnapshot>("audio_snapshot"),
