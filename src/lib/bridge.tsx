@@ -123,11 +123,11 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
       }
       setTauri(true);
       try {
-        const loaded = await api.settingsGet();
+        const loaded = await retryStartup(() => api.settingsGet());
         if (cancel) return;
         setSettings(loaded);
         applyAppearance(loaded.theme, loaded.appearance.reducedMotion, loaded.appearance.opacity);
-        const ui = await api.uiReady();
+        const ui = await retryStartup(() => api.uiReady());
         if (cancel) return;
         setMainVisible(ui.showMain);
         setReady(true);
