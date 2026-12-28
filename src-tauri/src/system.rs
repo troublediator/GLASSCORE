@@ -2,7 +2,7 @@ use std::os::windows::process::CommandExt;
 use std::process::Command;
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
-const DETACHED_PROCESS: u32 = 0x00000008;
+
 
 pub fn open_target(target: &str) -> Result<(), String> {
     match target {
