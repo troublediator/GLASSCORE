@@ -76,6 +76,21 @@ interface DesktopContextValue {
 
 const DesktopContext = createContext<DesktopContextValue | null>(null);
 
+async function retryStartup<T>(operation: () => Promise<T>, attempts = 10, delayMs = 250): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      if (attempt + 1 < attempts) {
+        await new Promise((resolve) => window.setTimeout(resolve, delayMs));
+      }
+    }
+  }
+  throw lastError;
+}
+
 export function DesktopProvider({ label, children }: { label: WindowLabel; children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [audio, setAudio] = useState<AudioSnapshot | null>(null);
