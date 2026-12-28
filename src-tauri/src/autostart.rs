@@ -8,8 +8,9 @@ const VALUE_NAME: &str = "GLASSCORE";
 
 fn run_key() -> Result<RegKey, String> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    hkcu.open_subkey_with_flags(RUN_KEY, KEY_READ | KEY_SET_VALUE)
-        .map_err(|err| format!("Could not open the startup registry key: {err}"))
+    hkcu.create_subkey_with_flags(RUN_KEY, KEY_READ | KEY_SET_VALUE)
+        .map(|(key, _)| key)
+        .map_err(|err| format!("Could not open or create the startup registry key: {err}"))
 }
 
 pub fn set_enabled(enabled: bool) -> Result<(), String> {
