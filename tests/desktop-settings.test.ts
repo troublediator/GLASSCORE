@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defaultSettings } from "./defaults";
-import { validateSettings } from "./validate";
+import { defaultSettings } from "../src/lib/defaults";
+import { validateSettings } from "../src/lib/validate";
 
 describe("desktop overlay preferences", () => {
   it("accepts the safe disabled-by-default configuration", () => {
