@@ -9,7 +9,7 @@ publish = false
 
 [lib]
 name = "glasscore_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [[bin]]
 name = "GLASSCORE"

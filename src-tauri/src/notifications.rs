@@ -7,12 +7,16 @@ use crate::logutil::now_ms;
 use crate::state::{AppEvent, AppState};
 use crate::util::lock;
 
+const MAX_EVENTS: usize = 80;
+
 pub fn load(path: &Path) -> Vec<AppEvent> {
     let Ok(text) = fs::read_to_string(path) else {
         return Vec::new();
     };
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    serde_json::from_str(text).unwrap_or_default()
+    let mut events: Vec<AppEvent> = serde_json::from_str(text).unwrap_or_default();
+    events.truncate(MAX_EVENTS);
+    events
 }
 
 pub fn save(path: &Path, events: &[AppEvent]) {
@@ -20,7 +24,7 @@ pub fn save(path: &Path, events: &[AppEvent]) {
         let _ = fs::create_dir_all(parent);
     }
     if let Ok(text) = serde_json::to_string_pretty(events) {
-        let _ = fs::write(path, text);
+        let _ = crate::settings::write_atomic(path, &text);
     }
 }
 
@@ -32,7 +36,7 @@ pub fn record(app: &AppHandle, level: &str, title: &str, body: &str) {
         return;
     }
     let mut events = lock(&state.events);
-    let id = events.iter().map(|event| event.id).max().unwrap_or(0) + 1;
+    let id = events.iter().map(|event| event.id).max().unwrap_or(0).saturating_add(1);
     events.insert(
         0,
         AppEvent {
@@ -43,10 +47,11 @@ pub fn record(app: &AppHandle, level: &str, title: &str, body: &str) {
             body: body.to_string(),
         },
     );
-    events.truncate(80);
+    events.truncate(MAX_EVENTS);
     let snapshot = events.clone();
-    drop(events);
+    // Save under the lock so an older snapshot cannot overwrite a newer one.
     save(&state.events_path, &snapshot);
+    drop(events);
     let _ = app.emit("notifications", snapshot);
 }
 
@@ -67,7 +72,7 @@ mod tests {
 
     #[test]
     fn bom_prefixed_event_log_still_loads() {
-        let path = std::env::temp_dir().join("glasscore-events-bom.json");
+        let path = std::env::temp_dir().join(format!("glasscore-events-bom-{}.json", std::process::id()));
         std::fs::write(
             &path,
             "\u{feff}[{\"id\":1,\"atMs\":5,\"level\":\"info\",\"title\":\"Hi\",\"body\":\"There\"}]",

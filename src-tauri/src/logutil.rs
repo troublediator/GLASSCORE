@@ -24,3 +24,21 @@ pub fn log_line(path: &Path, message: &str) {
         let _ = writeln!(file, "{} {message}", now_ms());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn oversized_logs_rotate() {
+        let dir = std::env::temp_dir().join(format!("glasscore-log-{}", std::process::id()));
+        let path = dir.join("glasscore.log");
+        log_line(&path, "first");
+        assert!(std::fs::read_to_string(&path).unwrap().contains("first"));
+        std::fs::write(&path, vec![b'x'; 1_000_001]).unwrap();
+        log_line(&path, "second");
+        assert!(path.with_extension("log.1").exists());
+        assert!(std::fs::metadata(&path).unwrap().len() < 100);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

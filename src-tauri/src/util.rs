@@ -1,8 +1,7 @@
-use std::io::Read;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::{Mutex, MutexGuard};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use std::os::windows::process::CommandExt;
 
@@ -15,48 +14,19 @@ pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 pub fn powershell(script: &str, timeout: Duration) -> Result<String, String> {
     // Localized Windows writes OEM code pages by default, which is not UTF-8.
     let script = format!("[Console]::OutputEncoding = [Text.Encoding]::UTF8; {script}");
-    let mut child = Command::new("powershell.exe")
+    let mut command = Command::new("powershell.exe");
+    command
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-        .map_err(|err| format!("Could not start PowerShell: {err}"))?;
-    let started = Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                let out = child.stdout.take().map(read_lossy).unwrap_or_default();
-                let err = child.stderr.take().map(read_lossy).unwrap_or_default();
-                if status.success() {
-                    return Ok(out);
-                }
-                let message = err.trim();
-                if message.is_empty() {
-                    return Err(format!(
-                        "PowerShell exited with {}",
-                        status.code().unwrap_or(-1)
-                    ));
-                }
-                return Err(message.to_string());
-            }
-            Ok(None) => {
-                if started.elapsed() > timeout {
-                    let _ = child.kill();
-                    return Err("PowerShell timed out.".into());
-                }
-                thread::sleep(Duration::from_millis(25));
-            }
-            Err(err) => return Err(err.to_string()),
-        }
+        .creation_flags(CREATE_NO_WINDOW);
+    let captured = crate::process::run_captured(command, "PowerShell", timeout)?;
+    if captured.status.success() {
+        return Ok(captured.stdout);
     }
-}
-
-fn read_lossy(mut pipe: impl Read) -> String {
-    let mut bytes = Vec::new();
-    let _ = pipe.read_to_end(&mut bytes);
-    String::from_utf8_lossy(&bytes).trim_start_matches('\u{feff}').to_string()
+    let message = captured.stderr.trim();
+    if message.is_empty() {
+        return Err(format!("PowerShell exited with {}", captured.status.code().unwrap_or(-1)));
+    }
+    Err(message.to_string())
 }
 
 pub fn with_timeout<T: Send + 'static>(

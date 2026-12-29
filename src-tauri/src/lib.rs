@@ -10,6 +10,7 @@ mod logutil;
 mod media;
 mod notifications;
 mod perf;
+mod process;
 mod pure;
 mod sampler;
 mod settings;
@@ -153,24 +154,17 @@ fn self_check_path() -> Option<std::path::PathBuf> {
 
 fn volume_cli() -> Option<i32> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--get-volume" => {
-                let path = args.get(index + 1)?;
-                let report = audio::get_volume();
-                return Some(write_json(path, &report));
-            }
-            "--set-volume" => {
-                let level = args.get(index + 1)?.parse::<f32>().ok()?;
-                let path = args.get(index + 2)?;
-                let report = audio::set_volume_and_read(level);
-                return Some(write_json(path, &report));
-            }
-            _ => index += 1,
+    match pure::parse_volume_cli(&args) {
+        Ok(None) => None,
+        Ok(Some(pure::VolumeCli::Get(path))) => Some(write_json(&path, &audio::get_volume())),
+        Ok(Some(pure::VolumeCli::Set(level, path))) => {
+            Some(write_json(&path, &audio::set_volume_and_read(level)))
+        }
+        Err(err) => {
+            eprintln!("{err}");
+            Some(2)
         }
     }
-    None
 }
 
 fn write_json(path: &str, value: &impl serde::Serialize) -> i32 {

@@ -51,12 +51,14 @@ pub struct AppState {
 impl AppState {
     pub fn forget_ended_session(&self, asked: Option<&str>, snapshot: &crate::media::MediaSnapshot) {
         let Some(asked) = asked else { return };
-        if snapshot.sessions.iter().any(|session| session.id == asked) {
+        let ids: Vec<&str> = snapshot.sessions.iter().map(|session| session.id.as_str()).collect();
+        let next = crate::pure::find_media_session(&ids, asked).map(|index| ids[index]);
+        if next == Some(asked) {
             return;
         }
         let mut selected = crate::util::lock(&self.selected_session);
         if selected.as_deref() == Some(asked) {
-            *selected = None;
+            *selected = next.map(str::to_string);
         }
     }
 }

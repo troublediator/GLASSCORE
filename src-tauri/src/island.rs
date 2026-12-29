@@ -157,17 +157,22 @@ fn flush_position(window: &WebviewWindow, state: &AppState) {
     if (x, y) != (raw_x, raw_y) {
         let _ = window.set_position(PhysicalPosition::new(x, y));
     }
+    {
+        let mut pending = lock(&state.pending_pos);
+        // Keep a newer move that arrived while this one was being handled.
+        if pending.is_some_and(|(_, _, latest)| latest == at) {
+            *pending = None;
+        }
+    }
     let mut settings = lock(&state.settings);
     if settings.island.x == Some(x) && settings.island.y == Some(y) {
-        *lock(&state.pending_pos) = None;
         return;
     }
     settings.island.x = Some(x);
     settings.island.y = Some(y);
-    let copy = settings.clone();
-    drop(settings);
-    let _ = settings::save_settings(&state.path, &copy);
-    *lock(&state.pending_pos) = None;
+    if let Err(err) = settings::save_settings(&state.path, &settings) {
+        crate::logutil::log_line(&state.log_path, &err);
+    }
 }
 
 fn primary_button_down() -> bool {

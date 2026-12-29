@@ -77,7 +77,8 @@ pub fn toggle(app: &AppHandle) -> Result<bool, String> {
     let next = settings::prepare_save(next)?;
     settings::save_settings(&state.path, &next)?;
     *lock(&state.settings) = next.clone();
-    apply(app, &next)?;
-    app.emit("settings-updated", next.clone()).map_err(|err| err.to_string())?;
+    let applied = apply(app, &next);
+    let emitted = app.emit("settings-updated", next.clone()).map_err(|err| err.to_string());
+    applied.and(emitted)?;
     Ok(next.desktop.enabled)
 }

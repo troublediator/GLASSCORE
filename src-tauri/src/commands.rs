@@ -77,18 +77,28 @@ fn settings_set(app: AppHandle, state: State<AppState>, settings: Settings) -> R
             return Err(err);
         }
     }
-    state.hotkeys.set_enabled(next.island.enabled);
-    if let Some(window) = app.get_webview_window("island") {
-        if next.island.enabled {
-            let _ = window.show();
-        } else {
-            let _ = window.hide();
+    if let Err(err) = settings::save_settings(&state.path, &next) {
+        if next.shortcuts != current.shortcuts {
+            let _ = state.hotkeys.apply(current.shortcuts.clone());
         }
+        if next.general.start_with_windows != current.general.start_with_windows {
+            let _ = autostart::set_enabled(current.general.start_with_windows);
+        }
+        log_line(&state.log_path, &err);
+        return Err(err);
     }
-    settings::save_settings(&state.path, &next)?;
     *lock(&state.settings) = next.clone();
-    desktop_overlay::apply(&app, &next)?;
-    app.emit("settings-updated", next.clone()).map_err(|err| err.to_string())?;
+    state.hotkeys.set_enabled(next.island.enabled);
+    if let (Some(show), Some(window)) = (
+        crate::pure::island_visibility_change(current.island.enabled, next.island.enabled),
+        app.get_webview_window("island"),
+    ) {
+        let _ = if show { window.show() } else { window.hide() };
+    }
+    let applied = desktop_overlay::apply(&app, &next);
+    // The settings are already saved, so every window hears about them.
+    let emitted = app.emit("settings-updated", next.clone()).map_err(|err| err.to_string());
+    applied.and(emitted)?;
     Ok(next)
 }
 
@@ -96,7 +106,11 @@ fn settings_set(app: AppHandle, state: State<AppState>, settings: Settings) -> R
 fn ui_ready(app: AppHandle, window: WebviewWindow, state: State<AppState>) -> Result<UiReady, String> {
     let settings = lock(&state.settings).clone();
     let show_island = settings.island.enabled;
-    let show_main = !state.autostart_launch && !settings.general.start_minimized;
+    let show_main = crate::pure::show_main_at_start(
+        state.autostart_launch,
+        settings.general.start_minimized,
+        state.tray_ready.load(std::sync::atomic::Ordering::Relaxed),
+    );
     let show_topbar = settings.desktop.enabled && settings.desktop.topbar;
     let show_dock = settings.desktop.enabled && settings.desktop.dock;
     if window.label() == "island" && show_island {
@@ -129,12 +143,12 @@ fn ui_ready(app: AppHandle, window: WebviewWindow, state: State<AppState>) -> Re
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn audio_snapshot(state: State<AppState>) -> Result<crate::audio::AudioSnapshot, String> {
     state.audio.snapshot()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn audio_peaks(state: State<AppState>) -> Result<crate::audio::AudioPeaks, String> {
     state.audio.peaks()
 }
@@ -159,7 +173,7 @@ fn audio_set_session_mute(state: State<AppState>, session_id: String, muted: boo
     state.audio.set_session_mute(session_id, muted)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn media_snapshot(state: State<AppState>) -> Result<crate::media::MediaSnapshot, String> {
     let selected = lock(&state.selected_session).clone();
     let snapshot = state.media.snapshot(selected.clone(), true)?;
@@ -167,7 +181,7 @@ fn media_snapshot(state: State<AppState>) -> Result<crate::media::MediaSnapshot,
     Ok(snapshot)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn media_transport(
     state: State<AppState>,
     command: String,
@@ -176,32 +190,38 @@ fn media_transport(
     let selected = session_id.or_else(|| lock(&state.selected_session).clone());
     // Transport does not pin a selection: ids include the title, so a pinned
     // id would go stale on the next track.
-    state.media.transport(selected, command)
+    let snapshot = state.media.transport(selected, command)?;
+    state.forget_ended_session(pinned(&state).as_deref(), &snapshot);
+    Ok(snapshot)
 }
 
-#[tauri::command]
+fn pinned(state: &AppState) -> Option<String> {
+    lock(&state.selected_session).clone()
+}
+
+#[tauri::command(async)]
 fn media_seek(state: State<AppState>, session_id: String, position_ms: u64) -> Result<(), String> {
     state.media.seek(session_id, position_ms)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn media_select(state: State<AppState>, session_id: String) -> Result<crate::media::MediaSnapshot, String> {
     crate::pure::bounded_id(&session_id, "media session")?;
     *lock(&state.selected_session) = Some(session_id.clone());
     state.media.snapshot(Some(session_id), true)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn brightness_list() -> brightness::BrightnessReport {
     brightness::list_monitors()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn brightness_recheck() -> brightness::BrightnessReport {
     brightness::recheck()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn brightness_set(monitor_id: String, percent: u32) -> Result<brightness::BrightnessReport, String> {
     brightness::set_brightness(&monitor_id, percent)
 }

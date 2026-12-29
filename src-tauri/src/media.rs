@@ -170,8 +170,9 @@ fn read_snapshot(selected: Option<&str>, include_art: bool) -> MediaSnapshot {
     let mut ended = String::new();
     let mut current_id = None;
     if let Some(preferred) = selected {
-        if infos.iter().any(|info| info.id == preferred) {
-            current_id = Some(preferred.to_string());
+        let ids: Vec<&str> = infos.iter().map(|info| info.id.as_str()).collect();
+        if let Some(index) = crate::pure::find_media_session(&ids, preferred) {
+            current_id = Some(infos[index].id.clone());
         } else {
             ended = "The selected session ended. Showing the session Windows considers current.".into();
         }
@@ -242,7 +243,7 @@ fn describe(
     let artist = hstring(props.Artist());
     let album = hstring(props.AlbumTitle());
     let app = hstring(session.SourceAppUserModelId());
-    let id = format!("{app}\u{1f}{title}");
+    let id = crate::pure::media_session_key(&app, &title);
     let info = session.GetPlaybackInfo().map_err(|err| err.to_string())?;
     let status = info
         .PlaybackStatus()
@@ -357,7 +358,8 @@ fn find_session(
             }
         }
         assign_stable_ids(&mut infos);
-        if let Some(pos) = infos.iter().position(|info| info.id == selected) {
+        let ids: Vec<&str> = infos.iter().map(|info| info.id.as_str()).collect();
+        if let Some(pos) = crate::pure::find_media_session(&ids, selected) {
             return Ok(live[pos].clone());
         }
     }
@@ -391,7 +393,12 @@ fn transport(selected: Option<&str>, command: &str) -> Result<MediaSnapshot, Str
 fn seek(id: &str, position_ms: u64) -> Result<(), String> {
     let manager = manager()?;
     let session = find_session(&manager, Some(id))?;
-    let ticks = i64::try_from(position_ms).unwrap_or(0).saturating_mul(10_000);
+    let start = session
+        .GetTimelineProperties()
+        .and_then(|timeline| timeline.StartTime())
+        .map(|span| span.Duration)
+        .unwrap_or(0);
+    let ticks = crate::pure::seek_ticks(start, position_ms);
     let accepted = session
         .TryChangePlaybackPositionAsync(ticks)
         .map_err(|err| format!("Seeking is unavailable: {err}"))?

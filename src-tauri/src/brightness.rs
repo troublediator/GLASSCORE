@@ -18,6 +18,8 @@ use crate::pure::{bounded_id, map_percent_to_range, range_to_percent};
 use crate::util::{powershell, utf16_buf, wide, with_timeout};
 
 static DDC_STOPPED: AtomicBool = AtomicBool::new(false);
+// Commands run off the main thread; monitors handle one request at a time.
+static DDC_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -47,11 +49,17 @@ struct GdiDisplay {
 }
 
 pub fn recheck() -> BrightnessReport {
+    let _guard = crate::util::lock(&DDC_LOCK);
     DDC_STOPPED.store(false, Ordering::Relaxed);
-    list_monitors()
+    list_locked()
 }
 
 pub fn list_monitors() -> BrightnessReport {
+    let _guard = crate::util::lock(&DDC_LOCK);
+    list_locked()
+}
+
+fn list_locked() -> BrightnessReport {
     let displays = match enumerate_displays() {
         Ok(displays) => displays,
         Err(err) => {
@@ -149,6 +157,7 @@ pub fn list_monitors() -> BrightnessReport {
 }
 
 pub fn set_brightness(id: &str, percent: u32) -> Result<BrightnessReport, String> {
+    let _guard = crate::util::lock(&DDC_LOCK);
     bounded_id(id, "display")?;
     if percent > 100 {
         return Err("Brightness must be from 0 to 100.".into());
@@ -161,7 +170,7 @@ pub fn set_brightness(id: &str, percent: u32) -> Result<BrightnessReport, String
             return Err("That display id is not valid.".into());
         }
         set_wmi(index, percent)?;
-        return Ok(list_monitors());
+        return Ok(list_locked());
     }
     let Some(device) = id.strip_prefix("ddc:") else {
         return Err("That display id is not valid.".into());
@@ -177,7 +186,7 @@ pub fn set_brightness(id: &str, percent: u32) -> Result<BrightnessReport, String
     let raw = display.raw;
     let result = with_timeout(Duration::from_millis(1500), move || unsafe { set_ddc(raw, percent) });
     match result {
-        Ok(Ok(())) => Ok(list_monitors()),
+        Ok(Ok(())) => Ok(list_locked()),
         Ok(Err(err)) => Err(err),
         Err(_) => {
             DDC_STOPPED.store(true, Ordering::Relaxed);
@@ -349,10 +358,11 @@ fn parse_wmi(text: &str) -> Vec<(String, u32)> {
     rows.into_iter()
         .filter_map(|row| {
             let name = row.get("InstanceName").and_then(Value::as_str).unwrap_or("Internal panel").to_string();
-            let percent = row.get("CurrentBrightness").and_then(Value::as_u64)? as u32;
+            let percent = row.get("CurrentBrightness").and_then(Value::as_u64)?;
             if percent > 100 {
                 return None;
             }
+            let percent = percent as u32;
             Some((name, percent))
         })
         .collect()
@@ -361,6 +371,23 @@ fn parse_wmi(text: &str) -> Vec<(String, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wmi_rows_outside_range_are_dropped() {
+        let rows = parse_wmi(
+            r#"[{"InstanceName":"a","CurrentBrightness":40},{"InstanceName":"b","CurrentBrightness":4294967300}]"#,
+        );
+        assert_eq!(rows, vec![("a".to_string(), 40)]);
+        assert_eq!(parse_wmi(r#"{"CurrentBrightness":7}"#).len(), 1);
+        assert!(parse_wmi("garbage").is_empty());
+    }
+
+    #[test]
+    fn invalid_brightness_requests_are_rejected() {
+        assert!(set_brightness("wmi:0", 101).is_err());
+        assert!(set_brightness("wmi:x", 50).is_err());
+        assert!(set_brightness("other:1", 50).is_err());
+    }
 
     #[test]
     fn brightness_report_is_honest() {

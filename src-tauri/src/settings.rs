@@ -244,6 +244,10 @@ fn soften_loaded(mut settings: Settings) -> Settings {
 pub fn decode_settings(text: &str) -> Result<Settings, String> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let value: Value = serde_json::from_str(text).map_err(|err| err.to_string())?;
+    // serde would otherwise accept a JSON array as a struct.
+    if !value.is_object() {
+        return Err("Settings must be a JSON object.".into());
+    }
     let parsed: Settings = serde_json::from_value(value).map_err(|err| err.to_string())?;
     Ok(soften_loaded(parsed))
 }
@@ -289,7 +293,22 @@ pub fn save_settings(path: &Path, settings: &Settings) -> Result<(), String> {
         let _ = fs::copy(path, backup);
     }
     let text = serde_json::to_string_pretty(settings).map_err(|err| err.to_string())?;
-    fs::write(path, text + "\n").map_err(|err| err.to_string())
+    write_atomic(path, &(text + "\n"))
+}
+
+/// Replace a file through a sibling temp file so a crash cannot truncate it.
+pub fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
+    static WRITER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = WRITER.lock().unwrap_or_else(|err| err.into_inner());
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".tmp");
+    let temp = path.with_file_name(name);
+    let result = fs::write(&temp, text).and_then(|()| fs::rename(&temp, path));
+    if let Err(err) = result {
+        let _ = fs::remove_file(&temp);
+        return Err(err.to_string());
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -348,5 +367,37 @@ mod tests {
         assert_eq!(settings.theme, Theme::Dark);
         assert!(corrupt_backup(&path).exists());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn non_object_json_is_rejected() {
+        for text in ["[]", "null", "42", "\"dark\""] {
+            assert!(decode_settings(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn saving_replaces_the_file_and_keeps_a_backup() {
+        let dir = std::env::temp_dir().join(format!("glasscore-atomic-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let path = dir.join("settings.json");
+        let mut settings = load_settings(&path);
+        settings.theme = Theme::Pure;
+        save_settings(&path, &settings).unwrap();
+        assert_eq!(load_settings(&path).theme, Theme::Pure);
+        assert!(path.with_extension("bak").exists());
+        assert!(!dir.join("settings.json.tmp").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn loaded_numbers_are_clamped() {
+        let settings = decode_settings(
+            r#"{"appearance":{"opacity":5},"performance":{"activeMs":1,"compactMs":999999}}"#,
+        )
+        .unwrap();
+        assert!((settings.appearance.opacity - 0.92).abs() < 0.001);
+        assert_eq!(settings.performance.active_ms, 500);
+        assert_eq!(settings.performance.compact_ms, 30_000);
     }
 }

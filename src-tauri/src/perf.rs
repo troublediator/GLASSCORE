@@ -10,7 +10,7 @@ use windows::Win32::System::Performance::{
 use windows::core::PCWSTR;
 
 use crate::logutil::now_ms;
-use crate::pure::is_3d_engine;
+use crate::pure::gpu_engine_peak;
 use crate::util::powershell;
 
 #[derive(Debug, Clone, Serialize)]
@@ -354,12 +354,7 @@ fn open_query(counter_path: &str) -> Result<(PDH_HQUERY, PDH_HCOUNTER), String> 
 }
 
 fn read_gpu_peak(counter: PDH_HCOUNTER) -> Result<Option<f32>, String> {
-    let best = read_counters(counter)?
-        .into_iter()
-        .filter(|(name, _)| is_3d_engine(name))
-        .map(|(_, value)| value)
-        .reduce(f64::max);
-    Ok(best.map(|value| value.clamp(0.0, 100.0) as f32))
+    Ok(gpu_engine_peak(&read_counters(counter)?))
 }
 
 fn read_counters(counter: PDH_HCOUNTER) -> Result<Vec<(String, f64)>, String> {

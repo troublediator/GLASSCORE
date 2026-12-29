@@ -584,8 +584,7 @@ fn friendly_name(device: &IMMDevice) -> Option<String> {
         let key = windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
         let value = store.GetValue(std::ptr::from_ref(&key)).ok()?;
         let text = windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc(std::ptr::from_ref(&value)).ok()?;
-        let name = text.to_string().ok()?;
-        CoTaskMemFree(Some(text.0 as *const _));
+        let name = take_pwstr(text);
         if name.trim().is_empty() {
             None
         } else {
