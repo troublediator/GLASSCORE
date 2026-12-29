@@ -200,6 +200,16 @@ button:disabled, input:disabled { cursor: default; }
   align-items: center;
 }
 
+.stage > .toast {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 12px;
+  background: rgb(var(--glass-rgb));
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+
 .now {
   display: grid;
   grid-template-columns: 92px minmax(0, 1fr) auto;
