@@ -8,3 +8,4 @@ src-tauri/gen/
 .idea/
 *.tmp
 Thumbs.db
+target/
