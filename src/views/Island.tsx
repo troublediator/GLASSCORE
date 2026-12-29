@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Slider } from "../components/Slider";
 import { api } from "../lib/api";
 import { useDesktop } from "../lib/bridge";
+import { initialOf } from "../lib/controls";
 import { formatPercent } from "../lib/format";
 import { isTauri } from "../lib/tauri";
 
@@ -45,17 +46,17 @@ export function Island() {
 
   const drag = (event: React.PointerEvent) => {
     const target = event.target as HTMLElement;
-    if (target.closest("button, input, a")) return;
+    if (event.button !== 0 || target.closest("button, input, a")) return;
     if (!isTauri()) return;
     const stop = () => {
-      void api.islandSetDragging(false);
+      api.islandSetDragging(false).catch(() => undefined);
       window.removeEventListener("pointerup", stop);
       window.removeEventListener("pointercancel", stop);
     };
     window.addEventListener("pointerup", stop);
     window.addEventListener("pointercancel", stop);
-    void api.islandSetDragging(true);
-    void getCurrentWindow().startDragging();
+    api.islandSetDragging(true).catch(() => undefined);
+    getCurrentWindow().startDragging().catch(stop);
   };
 
   return (
@@ -70,7 +71,7 @@ export function Island() {
           {current?.art ? (
             <img className="art small" src={current.art} alt="" />
           ) : (
-            <div className="art-fallback small">{(current?.title || "G").slice(0, 1)}</div>
+            <div className="art-fallback small">{initialOf(current?.title, "G")}</div>
           )}
           <div>
             <h2>{current?.title || "GLASSCORE"}</h2>
@@ -80,7 +81,7 @@ export function Island() {
             type="button"
             className="icon-btn"
             aria-label={current?.status === "playing" ? "Pause" : "Play"}
-            disabled={!current}
+            disabled={!current || !(current.canPlay || current.canPause)}
             onClick={() => current && void desktop.transport("toggle", current.id)}
           >
             {current?.status === "playing" ? <Pause size={16} /> : <Play size={16} />}
@@ -121,6 +122,14 @@ export function Island() {
             </div>
             <button type="button" className="text-btn" onClick={() => void desktop.hideWindow()}>
               Hide island
+            </button>
+          </div>
+        ) : null}
+        {desktop.toast ? (
+          <div className="toast island-toast" role="status">
+            <span>{desktop.toast}</span>
+            <button type="button" className="text-btn" onClick={desktop.dismissToast}>
+              Dismiss
             </button>
           </div>
         ) : null}

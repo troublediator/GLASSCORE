@@ -2,6 +2,7 @@ import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Slider } from "../components/Slider";
 import { useDesktop } from "../lib/bridge";
+import { initialOf } from "../lib/controls";
 import { formatDuration } from "../lib/format";
 
 export function MusicView() {
@@ -29,7 +30,7 @@ export function MusicView() {
         </div>
       ) : (
         <section className="now">
-          {current.art ? <img className="art" src={current.art} alt="" /> : <div className="art-fallback">{(current.title || "?").slice(0, 1)}</div>}
+          {current.art ? <img className="art" src={current.art} alt="" /> : <div className="art-fallback">{initialOf(current.title, "?")}</div>}
           <div>
             <p className="kicker">{current.app || "Session"} · {current.status}</p>
             <h2>{current.title || "Untitled"}</h2>

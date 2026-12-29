@@ -36,8 +36,8 @@ export function PerformanceView() {
         {perf?.tempsChecked && perf.temperatures.length === 0 ? <p className="note">{perf.tempsDetail || "No temperature sensors responded."}</p> : null}
         {!perf?.tempsChecked ? <p className="note">Temperature is read while this page is open.</p> : null}
         <div className="stack">
-          {perf?.temperatures.map((reading) => (
-            <div key={reading.name} className="row-head">
+          {perf?.temperatures.map((reading, index) => (
+            <div key={`${index}:${reading.name}`} className="row-head">
               <span>{reading.name}</span>
               <strong>{reading.celsius.toFixed(1)} °C</strong>
             </div>

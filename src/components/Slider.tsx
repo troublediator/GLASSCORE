@@ -1,3 +1,5 @@
+import { isSliderKey } from "../lib/controls";
+
 interface SliderProps {
   label: string;
   value: number;
@@ -40,7 +42,9 @@ export function Slider({
         aria-valuetext={display}
         onChange={(event) => onChange(Number(event.target.value))}
         onPointerUp={(event) => onCommit?.(Number((event.target as HTMLInputElement).value))}
-        onKeyUp={(event) => onCommit?.(Number((event.target as HTMLInputElement).value))}
+        onKeyUp={(event) => {
+          if (isSliderKey(event.key)) onCommit?.(Number(event.currentTarget.value));
+        }}
       />
     </label>
   );

@@ -1,6 +1,7 @@
 import { AudioLines, Lock, Monitor, Pause, Play, RotateCcw, SunMedium } from "lucide-react";
 import { Slider } from "../components/Slider";
 import { useDesktop } from "../lib/bridge";
+import { initialOf } from "../lib/controls";
 import { formatBytes, formatBps, formatPercent } from "../lib/format";
 
 export function Overview() {
@@ -24,7 +25,7 @@ export function Overview() {
           <img className="art" src={current.art} alt="" />
         ) : (
           <div className="art-fallback" aria-hidden>
-            {(current?.title || "—").slice(0, 1).toUpperCase()}
+            {initialOf(current?.title, "—").toUpperCase()}
           </div>
         )}
         <div>
@@ -64,7 +65,8 @@ export function Overview() {
             onChange={(next) => void desktop.setBrightness(display.id, next)}
           />
         ) : (
-          <p className="note">{desktop.brightness?.detail || "Brightness has not been checked yet."}</p>
+          <p className="note">{desktop.brightness?.detail ||
+            (desktop.brightness ? "Brightness is unavailable on the detected displays." : "Brightness has not been checked yet.")}</p>
         )}
       </div>
       <section className="meters" aria-label="System meters">

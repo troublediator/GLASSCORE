@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Slider } from "../components/Slider";
 import { Toggle } from "../components/Toggle";
+import { parseInterval } from "../lib/controls";
 import { defaultSettings, REPO_URL } from "../lib/defaults";
+import { explain } from "../lib/tauri";
 import { useDesktop } from "../lib/bridge";
 import type { Settings, ThemeName } from "../lib/types";
 import { validateSettings } from "../lib/validate";
@@ -65,18 +67,24 @@ export function SettingsView() {
       latest.current = saved;
     });
     saveQueue.current = job.catch((error: unknown) => {
-      setFormError(error instanceof Error ? error.message : "Could not save settings.");
+      setFormError(explain(error));
     });
+    // Callers that ignore the result must not raise an unhandled rejection.
+    job.catch(() => undefined);
     return job;
   };
 
   const commitInterval = (kind: "active" | "quiet") => {
-    void patch((current) => {
-      const raw = Number(kind === "active" ? intervals.active : intervals.quiet);
+    const showSaved = () =>
+      setIntervals({
+        active: String(latest.current.performance.activeMs),
+        quiet: String(latest.current.performance.compactMs),
+      });
+    patch((current) => {
       const min = kind === "active" ? 500 : 1000;
       const max = kind === "active" ? 5000 : 30000;
       const fallback = kind === "active" ? current.performance.activeMs : current.performance.compactMs;
-      const value = Number.isFinite(raw) ? Math.min(max, Math.max(min, Math.round(raw))) : fallback;
+      const value = parseInterval(kind === "active" ? intervals.active : intervals.quiet, min, max, fallback);
       return {
         ...current,
         performance: {
@@ -85,12 +93,14 @@ export function SettingsView() {
           compactMs: kind === "quiet" ? value : current.performance.compactMs,
         },
       };
-    }).catch(() => {
-      setIntervals({
-        active: String(latest.current.performance.activeMs),
-        quiet: String(latest.current.performance.compactMs),
-      });
-    });
+    }).then(showSaved, showSaved);
+  };
+
+  const saveShortcuts = () => {
+    patch((current) => ({ ...current, shortcuts: draftShortcuts })).then(
+      () => setDraftShortcuts(latest.current.shortcuts),
+      () => undefined,
+    );
   };
 
   return (
@@ -99,10 +109,10 @@ export function SettingsView() {
         <h1>Settings</h1>
         <p>Stored on this PC and restored the next time GLASSCORE starts.</p>
       </header>
-      {formError ? <p className="note">{formError}</p> : null}
+      {formError ? <p className="note" role="alert">{formError}</p> : null}
       <div className="seg" role="tablist" aria-label="Settings sections">
         {SECTIONS.map((item) => (
-          <button key={item.id} type="button" role="tab" aria-pressed={section === item.id} onClick={() => setSection(item.id)}>
+          <button key={item.id} type="button" role="tab" aria-selected={section === item.id} onClick={() => setSection(item.id)}>
             {item.label}
           </button>
         ))}
@@ -193,7 +203,7 @@ export function SettingsView() {
               patch((current) => ({
                 ...current,
                 appearance: { ...current.appearance, opacity: next / 100 },
-              }));
+              })).catch(() => setOpacityDraft(null));
             }}
           />
           <Toggle
@@ -224,7 +234,7 @@ export function SettingsView() {
           <button type="button" className="text-btn" onClick={() => void desktop.resetIsland()}>
             Reset position
           </button>
-          <p className="note">Dragging the island saves its place. Reset puts it back on the nearest work area.</p>
+          <p className="note">Dragging the island saves its place. Reset puts it back at the top of the primary monitor.</p>
         </section>
       ) : null}
       {section === "audio" ? (
@@ -289,7 +299,7 @@ export function SettingsView() {
               value={draftShortcuts.toggleIsland}
               onChange={(event) => setDraftShortcuts({ ...draftShortcuts, toggleIsland: event.target.value })}
               onKeyDown={(event) => {
-                if (event.key === "Enter") patch((current) => ({ ...current, shortcuts: draftShortcuts }));
+                if (event.key === "Enter") saveShortcuts();
               }}
             />
           </label>
@@ -299,14 +309,14 @@ export function SettingsView() {
               value={draftShortcuts.openCenter}
               onChange={(event) => setDraftShortcuts({ ...draftShortcuts, openCenter: event.target.value })}
               onKeyDown={(event) => {
-                if (event.key === "Enter") patch((current) => ({ ...current, shortcuts: draftShortcuts }));
+                if (event.key === "Enter") saveShortcuts();
               }}
             />
           </label>
           <button
             type="button"
             className="text-btn"
-            onClick={() => patch((current) => ({ ...current, shortcuts: draftShortcuts }))}
+            onClick={() => saveShortcuts()}
           >
             Save shortcuts
           </button>
