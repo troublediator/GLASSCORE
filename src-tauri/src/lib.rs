@@ -37,6 +37,7 @@ pub fn run() {
     if let Some(code) = volume_cli() {
         std::process::exit(code);
     }
+    system::wait_for_predecessor();
     if !single_instance::claim() {
         std::process::exit(0);
     }

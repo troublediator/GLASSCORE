@@ -42,8 +42,15 @@ pub fn install(app: &App) -> Result<(), String> {
                 }
             },
             "restart" => {
-                let _ = system::restart_current_process();
-                app.exit(0);
+                match system::restart_current_process() {
+                    Ok(()) => app.exit(0),
+                    Err(err) => {
+                        if let Some(state) = app.try_state::<crate::state::AppState>() {
+                            crate::logutil::log_line(&state.log_path, &err);
+                        }
+                        crate::notifications::record(app, "warn", "Restart failed", &err);
+                    }
+                }
             }
             "exit" => app.exit(0),
             _ => {}
