@@ -128,6 +128,7 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
     if let Err(err) = desktop_overlay::place(&handle, overlay_widgets) {
         crate::logutil::log_line(&log_path, &err);
     }
+    single_instance::listen(handle.clone());
     island::spawn(handle.clone());
     sampler::spawn(handle.clone());
     notifications::record(&handle, "info", "GLASSCORE started", "The control center is running.");
