@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Update default-device sliders immediately, keep the island on the current output device, and coalesce brightness changes.
+- Load artwork for new tracks, keep chart history at slow intervals, and show island and settings errors.
+- Keep a hidden island hidden when other settings change, and roll back shortcuts and autostart if saving fails.
+- Follow the selected player across tracks, sum GPU usage per engine, and run slow device calls off the UI thread.
+- Write settings and events atomically and drain PowerShell output while it runs.
+
 - Create windows only after app state is ready, and report a taken startup shortcut without stopping the shortcut service.
 - Restart by relaunching directly and waiting for the old process; a failed tray restart keeps the app open.
 - A second launch reveals the control center through Tauri, so it can be closed to the tray again.

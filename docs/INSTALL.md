@@ -29,6 +29,14 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 `cargo test` includes a few live probes. They must not panic, and any volume or CPU value they return has to sit in a real range. Missing GPU counters or a display that rejects brightness are reported, not treated as failure.
 
+On Linux or macOS the platform-independent Rust tests run with:
+
+```sh
+cargo test --locked --manifest-path src-tauri/portable-tests/Cargo.toml
+```
+
+The application itself builds only for Windows.
+
 ## Self-check
 
 The built executable accepts `--self-check path.json`. It writes audio, media, brightness, and performance snapshots and exits. Release builds have no console; read the JSON file.
