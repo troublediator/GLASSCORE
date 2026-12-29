@@ -11,3 +11,11 @@ export function mergeMediaSnapshot(current: MediaSnapshot | null, next: MediaSna
     })),
   };
 }
+
+/** Polled snapshots omit artwork, so a newly current track needs one full read. */
+export function trackNeedingArt(current: MediaSnapshot | null, next: MediaSnapshot): string | null {
+  const track = next.sessions.find((session) => session.id === next.currentId);
+  if (!track || track.art) return null;
+  const known = current?.sessions.find((session) => session.id === track.id);
+  return known?.art ? null : track.id;
+}

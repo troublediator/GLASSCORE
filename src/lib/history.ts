@@ -9,3 +9,8 @@ export function appendSample<T extends { sampledAtMs: number }>(
   const start = Math.max(0, history.length + 1 - limit);
   return [...history.slice(start), sample];
 }
+
+/** Allow for the slowest configured interval before treating a pause as a gap. */
+export function historyGapMs(compactMs: number): number {
+  return Math.max(6000, compactMs * 2 + 1000);
+}

@@ -1,15 +1,19 @@
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listen, type EventCallback } from "@tauri-apps/api/event";
 import {
   createContext,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { api } from "./api";
-import { appendSample } from "./history";
-import { mergeMediaSnapshot } from "./mediaState";
+import { needsAudioRefresh, withDeviceVolume, withMasterVolume } from "./audioState";
+import { appendSample, historyGapMs } from "./history";
+import { createLatestQueue, keepPendingBrightness } from "./latestQueue";
+import { mergeMediaSnapshot, trackNeedingArt } from "./mediaState";
+import { createSubscriptions } from "./subscriptions";
 import { defaultSettings } from "./defaults";
 import { applyAppearance } from "./theme";
 import { explain, isTauri } from "./tauri";
@@ -106,6 +110,32 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
   const [ready, setReady] = useState(false);
   const [tauri, setTauri] = useState(false);
   const [mainVisible, setMainVisible] = useState(false);
+  const settingsLoaded = useRef(false);
+  const audioRef = useRef(audio);
+  const mediaRef = useRef(media);
+  const compactRef = useRef(settings.performance.compactMs);
+  audioRef.current = audio;
+  mediaRef.current = media;
+  compactRef.current = settings.performance.compactMs;
+
+  const [sendBrightness] = useState(() => {
+    const latest = new Map<string, number>();
+    const queue = createLatestQueue<number>(async (monitorId, percent) => {
+      try {
+        const report = await api.brightnessSet(monitorId, percent);
+        setBrightness(keepPendingBrightness(report, (id) => (queue.has(id) ? latest.get(id) : undefined)));
+      } catch (error) {
+        setToast(explain(error));
+        if (!queue.has(monitorId)) {
+          api.brightnessList().then(setBrightness).catch(() => undefined);
+        }
+      }
+    });
+    return (monitorId: string, percent: number) => {
+      latest.set(monitorId, percent);
+      return queue.push(monitorId, percent);
+    };
+  });
 
   useEffect(() => {
     document.documentElement.dataset.window = label;
@@ -126,8 +156,12 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
   }, [settings.theme, settings.appearance.reducedMotion, settings.appearance.opacity]);
 
   useEffect(() => {
-    const unlisten: UnlistenFn[] = [];
+    const subs = createSubscriptions();
+    const on = <T,>(name: string, handler: EventCallback<T>) => subs.add(listen<T>(name, handler));
     let cancel = false;
+    let artAsked: string | null = null;
+    let sawVisibility = false;
+    let sawEvents = false;
     (async () => {
       if (!isTauri()) {
         setBanner(
@@ -140,11 +174,53 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
       try {
         const loaded = await retryStartup(() => api.settingsGet());
         if (cancel) return;
+        settingsLoaded.current = true;
         setSettings(loaded);
         applyAppearance(loaded.theme, loaded.appearance.reducedMotion, loaded.appearance.opacity);
+        // Listen before the window is shown so early events are not lost.
+        await on<PerfSample>("metrics", (event) => {
+            setPerf(event.payload);
+            setHistory((current) => appendSample(current, event.payload, historyGapMs(compactRef.current)));
+          });
+        await on<VolumeEvent>("volume", (event) => {
+            const refresh = needsAudioRefresh(audioRef.current, event.payload, label === "main");
+            setAudio((current) => (current ? withMasterVolume(current, event.payload) : current));
+            if (refresh) api.audioSnapshot().then(setAudio).catch(() => undefined);
+          });
+        await on<MediaSnapshot>("media", (event) => {
+            setMedia((current) => mergeMediaSnapshot(current, event.payload));
+            const missing = trackNeedingArt(mediaRef.current, event.payload);
+            if (missing && missing !== artAsked) {
+              artAsked = missing;
+              api.mediaSnapshot()
+                .then((full) => setMedia((current) => mergeMediaSnapshot(current, full)))
+                .catch(() => undefined);
+            }
+          });
+        await on<AppEvent[]>("notifications", (event) => {
+          sawEvents = true;
+          setEvents(event.payload);
+        });
+        await on<Settings>("settings-updated", (event) => {
+            setSettings(event.payload);
+            applyAppearance(
+              event.payload.theme,
+              event.payload.appearance.reducedMotion,
+              event.payload.appearance.opacity,
+            );
+          });
+        await on<ShellVisibility>("shell-visibility", (event) => {
+            sawVisibility = true;
+            setMainVisible(event.payload.mainVisible);
+          });
+        await on<string>("navigate", (event) => {
+            if (label === "main" && isPage(event.payload)) setPage(event.payload);
+          });
+        await on<string>("toast", (event) => setToast(event.payload));
+        if (cancel) return;
         const ui = await retryStartup(() => api.uiReady());
         if (cancel) return;
-        setMainVisible(ui.showMain);
+        if (!sawVisibility) setMainVisible(ui.showMain);
         setReady(true);
         const [snap, playing, notes, info] = await Promise.all([
           api.audioSnapshot().catch(() => null),
@@ -153,63 +229,26 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
           api.aboutInfo().catch(() => null),
         ]);
         if (cancel) return;
-        setAudio(snap);
-        setMedia(playing);
-        setEvents(notes);
+        if (snap) setAudio(snap);
+        artAsked = playing?.currentId ?? artAsked;
+        if (playing) setMedia((current) => (current ? mergeMediaSnapshot(playing, current) : playing));
+        if (!sawEvents) setEvents(notes);
         setAbout(info);
-        api.brightnessList().then(setBrightness).catch((error: unknown) => {
-          setBrightness({ monitors: [], detail: explain(error) });
-        });
-        unlisten.push(
-          await listen<PerfSample>("metrics", (event) => {
-            setPerf(event.payload);
-            setHistory((current) => appendSample(current, event.payload));
-          }),
-        );
-        unlisten.push(
-          await listen<VolumeEvent>("volume", (event) => {
-            setAudio((current) =>
-              current
-                ? { ...current, outputVolume: event.payload.volume, outputMuted: event.payload.muted }
-                : current,
-            );
-          }),
-        );
-        unlisten.push(
-          await listen<MediaSnapshot>("media", (event) => {
-            setMedia((current) => mergeMediaSnapshot(current, event.payload));
-          }),
-        );
-        unlisten.push(await listen<AppEvent[]>("notifications", (event) => setEvents(event.payload)));
-        unlisten.push(
-          await listen<Settings>("settings-updated", (event) => {
-            setSettings(event.payload);
-            applyAppearance(
-              event.payload.theme,
-              event.payload.appearance.reducedMotion,
-              event.payload.appearance.opacity,
-            );
-          }),
-        );
-        unlisten.push(
-          await listen<ShellVisibility>("shell-visibility", (event) => {
-            setMainVisible(event.payload.mainVisible);
-          }),
-        );
-        unlisten.push(
-          await listen<string>("navigate", (event) => {
-            if (label === "main" && isPage(event.payload)) setPage(event.payload);
-          }),
-        );
-        unlisten.push(await listen<string>("toast", (event) => setToast(event.payload)));
+        // Only the control center and the island show brightness.
+        if (label === "main" || label === "island") {
+          api.brightnessList().then(setBrightness).catch((error: unknown) => {
+            setBrightness({ monitors: [], detail: explain(error) });
+          });
+        }
       } catch (error) {
+        if (cancel) return;
         setBanner(explain(error));
         setReady(true);
       }
     })();
     return () => {
       cancel = true;
-      unlisten.forEach((stop) => stop());
+      subs.close();
     };
   }, [label]);
 
@@ -233,9 +272,21 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
       const snap = await api.audioSnapshot();
       setAudio(snap);
     };
-    const refreshMedia = async () => setMedia(await api.mediaSnapshot());
-    const refreshBrightness = async (recheck = false) =>
-      setBrightness(await (recheck ? api.brightnessRecheck() : api.brightnessList()));
+    const keepMedia = (next: MediaSnapshot) => setMedia((current) => mergeMediaSnapshot(current, next));
+    const refreshMedia = async () => {
+      try {
+        keepMedia(await api.mediaSnapshot());
+      } catch (error) {
+        fail(error);
+      }
+    };
+    const refreshBrightness = async (recheck = false) => {
+      try {
+        setBrightness(await (recheck ? api.brightnessRecheck() : api.brightnessList()));
+      } catch (error) {
+        fail(error);
+      }
+    };
     return {
       label,
       tauri,
@@ -260,6 +311,9 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
           setToast("Theme changes on this screen are not saved. Open the desktop app to keep them.");
           return next;
         }
+        if (!settingsLoaded.current) {
+          throw new Error("Settings did not load, so saving now would overwrite them with defaults.");
+        }
         const saved = await api.settingsSet(next);
         setSettings(saved);
         return saved;
@@ -268,15 +322,7 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
       refreshMedia,
       refreshBrightness,
       setVolume: async (deviceId, volume) => {
-        setAudio((current) => {
-          if (!current) return current;
-          if (deviceId === current.defaultOutputId) return { ...current, outputVolume: volume };
-          if (deviceId === current.defaultInputId) return { ...current, inputVolume: volume };
-          return {
-            ...current,
-            devices: current.devices.map((device) => (device.id === deviceId ? { ...device, volume } : device)),
-          };
-        });
+        setAudio((current) => (current ? withDeviceVolume(current, deviceId, volume) : current));
         try {
           await api.audioSetVolume(deviceId, volume);
         } catch (error) {
@@ -320,7 +366,7 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
       },
       transport: async (command, sessionId) => {
         try {
-          setMedia(await api.mediaTransport(command, sessionId));
+          keepMedia(await api.mediaTransport(command, sessionId));
         } catch (error) {
           fail(error);
         }
@@ -335,17 +381,16 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
       },
       selectSession: async (sessionId) => {
         try {
-          setMedia(await api.mediaSelect(sessionId));
+          keepMedia(await api.mediaSelect(sessionId));
         } catch (error) {
           fail(error);
         }
       },
       setBrightness: async (monitorId, percent) => {
-        try {
-          setBrightness(await api.brightnessSet(monitorId, percent));
-        } catch (error) {
-          fail(error);
-        }
+        setBrightness((current) =>
+          current ? keepPendingBrightness(current, (id) => (id === monitorId ? percent : undefined)) : current,
+        );
+        await sendBrightness(monitorId, percent);
       },
       toggleIsland: async () => {
         try {
@@ -450,6 +495,7 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
     about,
     page,
     mainVisible,
+    sendBrightness,
   ]);
 
   return <DesktopContext.Provider value={value}>{children}</DesktopContext.Provider>;
