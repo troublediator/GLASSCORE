@@ -12,6 +12,7 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "label": "main",
         "title": "GLASSCORE",
         "width": 1120,
@@ -27,6 +28,7 @@
         "visible": false
       },
       {
+        "create": false,
         "label": "island",
         "title": "GLASSCORE Island",
         "width": 480,
@@ -44,6 +46,7 @@
         "focus": false
       },
       {
+        "create": false,
         "label": "topbar",
         "title": "GLASSCORE Desktop Top Bar",
         "width": 1920,
@@ -61,6 +64,7 @@
         "focus": false
       },
       {
+        "create": false,
         "label": "dock",
         "title": "GLASSCORE Desktop Dock",
         "width": 760,

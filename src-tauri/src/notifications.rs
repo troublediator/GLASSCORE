@@ -25,7 +25,9 @@ pub fn save(path: &Path, events: &[AppEvent]) {
 }
 
 pub fn record(app: &AppHandle, level: &str, title: &str, body: &str) {
-    let state = app.state::<AppState>();
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
     if !lock(&state.settings).notifications.enabled {
         return;
     }

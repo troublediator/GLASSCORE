@@ -28,6 +28,7 @@ pub struct HotkeyHandle {
     tx: Sender<Apply>,
     thread_id: u32,
     enabled: Arc<AtomicBool>,
+    startup_error: Option<String>,
 }
 
 impl HotkeyHandle {
@@ -40,14 +41,20 @@ impl HotkeyHandle {
             .name("glasscore-hotkeys".into())
             .spawn(move || hotkey_loop(app, initial, enabled_thread, ready_tx, rx))
             .map_err(|err| err.to_string())?;
-        let thread_id = ready_rx
+        let (thread_id, startup_error) = ready_rx
             .recv_timeout(Duration::from_secs(2))
             .map_err(|_| "The hotkey thread did not start.".to_string())?;
         Ok(Self {
             tx,
             thread_id,
             enabled,
+            startup_error,
         })
+    }
+
+    /// Registration failure at startup. Reported by the caller once AppState exists.
+    pub fn startup_error(&self) -> Option<String> {
+        self.startup_error.clone()
     }
 
     pub fn set_enabled(&self, enabled: bool) {
@@ -76,18 +83,15 @@ fn hotkey_loop(
     app: AppHandle,
     initial: Shortcuts,
     enabled: Arc<AtomicBool>,
-    ready: Sender<u32>,
+    ready: Sender<(u32, Option<String>)>,
     rx: mpsc::Receiver<Apply>,
 ) {
     unsafe {
         let mut warmup = MSG::default();
         let _ = PeekMessageW(&mut warmup, None, 0, 0, PM_NOREMOVE);
-        let _ = ready.send(GetCurrentThreadId());
         let mut current = initial;
-        if let Err(err) = register_both(&current) {
-            crate::notifications::record(&app, "warn", "Shortcut not registered", &err);
-            let _ = app.emit("toast", format!("Shortcut was not registered: {err}"));
-        }
+        let startup_error = register_both(&current).err();
+        let _ = ready.send((GetCurrentThreadId(), startup_error));
         loop {
             let mut message = MSG::default();
             if !GetMessageW(&mut message, None, 0, 0).as_bool() {

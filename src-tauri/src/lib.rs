@@ -91,6 +91,7 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
     )
     .map_err(std::io::Error::other)?;
     let events = notifications::load(&events_path);
+    let startup_hotkey_error = hotkeys.startup_error();
     app.manage(AppState {
         settings: std::sync::Mutex::new(loaded),
         path,
@@ -108,6 +109,13 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
         media,
         hotkeys,
     });
+    // Windows are declared with "create": false so no webview can invoke a
+    // command before AppState is managed.
+    for config in app.config().app.windows.clone() {
+        if !config.create {
+            tauri::WebviewWindowBuilder::from_config(&handle, &config)?.build()?;
+        }
+    }
     match tray::install(app) {
         Ok(()) => handle
             .state::<AppState>()
@@ -122,6 +130,10 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
     island::spawn(handle.clone());
     sampler::spawn(handle.clone());
     notifications::record(&handle, "info", "GLASSCORE started", "The control center is running.");
+    if let Some(err) = startup_hotkey_error {
+        logutil::log_line(&log_path, &err);
+        notifications::record(&handle, "warn", "Shortcut not registered", &err);
+    }
     Ok(())
 }
 
@@ -189,4 +201,17 @@ fn write_self_check(path: &std::path::Path) -> Result<(), String> {
         }
     }
     fs::write(path, text).map_err(|err| err.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn configured_windows_wait_for_managed_state() {
+        let config: tauri::Config =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("valid config");
+        assert_eq!(config.app.windows.len(), 4);
+        for window in &config.app.windows {
+            assert!(!window.create, "{} is created before AppState exists", window.label);
+        }
+    }
 }
