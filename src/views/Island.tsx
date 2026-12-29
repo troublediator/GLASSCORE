@@ -24,7 +24,7 @@ export function Island() {
 
   useEffect(() => {
     desktop.setIslandExpanded(expanded);
-  }, [expanded]);
+  }, [expanded, desktop.tauri]);
 
   useEffect(() => {
     const node = card.current;

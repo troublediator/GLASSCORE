@@ -48,8 +48,8 @@ export function PerformanceView() {
       <section className="stack">
         <h2>Processes</h2>
         {perf && perf.processes.length === 0 ? <p className="note">Process list is off, or nothing reported CPU time.</p> : null}
-        {perf?.processes.map((proc) => (
-          <div key={proc.name} className="row-head">
+        {perf?.processes.map((proc, index) => (
+          <div key={`${index}:${proc.name}`} className="row-head">
             <span>{proc.name}</span>
             <span>{formatPercent(proc.cpuPercent)} · {formatBytes(proc.memory)}</span>
           </div>

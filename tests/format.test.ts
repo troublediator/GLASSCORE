@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clamp, formatBps, formatBytes, formatDuration, formatPercent } from "../src/lib/format";
+import { clamp, formatBps, formatBytes, formatDuration, formatLevel, formatPercent } from "../src/lib/format";
 
 describe("format", () => {
   it("formats bytes and rates", () => {
@@ -15,6 +15,12 @@ describe("format", () => {
     expect(formatDuration(65_000)).toBe("1:05");
     expect(formatDuration(3_661_000)).toBe("1:01:01");
     expect(formatDuration(-1)).toBe("0:00");
+  });
+
+  it("shows 0..1 audio levels as percentages", () => {
+    expect(formatLevel(0.7)).toBe("70%");
+    expect(formatLevel(0)).toBe("0%");
+    expect(formatLevel(1)).toBe("100%");
   });
 
   it("clamps and rounds percents", () => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { formatBps, formatBytes, formatPercent } from "../lib/format";
+import { formatBps, formatBytes, formatLevel, formatPercent } from "../lib/format";
 import { useDesktop, type WindowLabel } from "../lib/bridge";
 import type { PageId } from "../lib/types";
 
@@ -48,7 +48,7 @@ export function DesktopOverlay({ label }: { label: Extract<WindowLabel, "topbar"
         </div>
         <div className="desktop-topbar-status">
           <span title="CPU usage">CPU {cpu}</span>
-          <span title="Output volume">{volume === null || volume === undefined ? "VOL n/a" : `VOL ${Math.round(volume)}%`}</span>
+          <span title="Output volume">{volume === null || volume === undefined ? "VOL n/a" : `VOL ${formatLevel(volume)}`}</span>
           <span>{date}</span>
           <strong>{clock}</strong>
           <button type="button" className="desktop-control-button" onClick={() => void desktop.openMain("overview")} aria-label="Open Control Center">⌘</button>

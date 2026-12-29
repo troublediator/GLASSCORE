@@ -41,3 +41,8 @@ export function formatClock(ms: number): string {
   if (!Number.isFinite(ms)) return "";
   return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
+
+/** Audio levels arrive as 0..1. */
+export function formatLevel(level: number): string {
+  return formatPercent(clamp(level, 0, 1) * 100);
+}

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Create windows only after app state is ready, and report a taken startup shortcut without stopping the shortcut service.
+- Restart by relaunching directly and waiting for the old process; a failed tray restart keeps the app open.
+- A second launch reveals the control center through Tauri, so it can be closed to the tray again.
+- Fix GPU counter reading, scale per-process CPU to the whole machine, and remove stale duplicate process rows.
+- Cache temperature probes and keep localized PowerShell messages.
+- Show the correct volume in the desktop top bar and keep overlay metrics live when other windows are hidden.
+- Stop pinning a stale media selection after play, pause, or skip.
+
 - Add an opt-in desktop overlay with a translucent top bar, Dock and live CPU, memory, network and now-playing widgets.
 - Keep the native Windows taskbar and Explorer untouched; overlay windows are separate, hidden by default, and can be disabled from Settings or the tray.
 - Position the overlay on the primary monitor work area and reduce the Dock footprint when widgets are disabled.
