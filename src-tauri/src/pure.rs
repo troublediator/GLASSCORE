@@ -11,6 +11,8 @@ pub struct ViewFlags {
     pub island_visible: bool,
     pub island_expanded: bool,
     pub performance_open: bool,
+    #[serde(default)]
+    pub overlay_visible: bool,
 }
 
 impl Default for ViewFlags {
@@ -20,6 +22,7 @@ impl Default for ViewFlags {
             island_visible: false,
             island_expanded: false,
             performance_open: false,
+            overlay_visible: false,
         }
     }
 }
@@ -39,7 +42,7 @@ pub fn cadence(flags: ViewFlags, active_ms: u64, compact_ms: u64) -> Cadence {
     if compact < active {
         compact = active;
     }
-    if !flags.main_visible && !flags.island_visible {
+    if !flags.main_visible && !flags.island_visible && !flags.overlay_visible {
         return Cadence {
             perf_ms: None,
             media_ms: None,
@@ -374,6 +377,18 @@ mod tests {
         assert_eq!(cadence.volume_ms, None);
         assert!(!cadence.processes);
         assert!(!cadence.temps);
+    }
+
+    #[test]
+    fn overlay_alone_keeps_sampling() {
+        let flags = ViewFlags {
+            overlay_visible: true,
+            ..ViewFlags::default()
+        };
+        let cadence = cadence(flags, 1000, 2000);
+        assert_eq!(cadence.perf_ms, Some(2000));
+        assert_eq!(cadence.media_ms, Some(2000));
+        assert_eq!(cadence.volume_ms, Some(2000));
     }
 
     #[test]

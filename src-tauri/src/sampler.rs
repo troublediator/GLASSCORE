@@ -24,7 +24,13 @@ pub fn spawn(app: AppHandle) {
                 let mut flags = *lock(&state.flags);
                 flags.main_visible = visible(&app, "main");
                 flags.island_visible = visible(&app, "island");
-                *lock(&state.flags) = flags;
+                flags.overlay_visible = visible(&app, "topbar") || visible(&app, "dock");
+                {
+                    let mut shared = lock(&state.flags);
+                    shared.main_visible = flags.main_visible;
+                    shared.island_visible = flags.island_visible;
+                    shared.overlay_visible = flags.overlay_visible;
+                }
                 if flags != last_flags {
                     let _ = app.emit("shell-visibility", flags);
                     last_flags = flags;
