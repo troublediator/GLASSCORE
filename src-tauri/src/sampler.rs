@@ -53,7 +53,8 @@ pub fn spawn(app: AppHandle) {
                     if now.duration_since(last_media) >= Duration::from_millis(interval) {
                         last_media = now;
                         let selected = lock(&state.selected_session).clone();
-                        if let Ok(snapshot) = state.media.snapshot(selected, false) {
+                        if let Ok(snapshot) = state.media.snapshot(selected.clone(), false) {
+                            state.forget_ended_session(selected.as_deref(), &snapshot);
                             if let Some(tray) = app.tray_by_id("tray") {
                                 let title = snapshot
                                     .current_id

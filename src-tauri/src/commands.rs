@@ -162,7 +162,9 @@ fn audio_set_session_mute(state: State<AppState>, session_id: String, muted: boo
 #[tauri::command]
 fn media_snapshot(state: State<AppState>) -> Result<crate::media::MediaSnapshot, String> {
     let selected = lock(&state.selected_session).clone();
-    state.media.snapshot(selected, true)
+    let snapshot = state.media.snapshot(selected.clone(), true)?;
+    state.forget_ended_session(selected.as_deref(), &snapshot);
+    Ok(snapshot)
 }
 
 #[tauri::command]
@@ -172,11 +174,9 @@ fn media_transport(
     session_id: Option<String>,
 ) -> Result<crate::media::MediaSnapshot, String> {
     let selected = session_id.or_else(|| lock(&state.selected_session).clone());
-    let snapshot = state.media.transport(selected.clone(), command)?;
-    if let Some(id) = selected {
-        *lock(&state.selected_session) = Some(id);
-    }
-    Ok(snapshot)
+    // Transport does not pin a selection: ids include the title, so a pinned
+    // id would go stale on the next track.
+    state.media.transport(selected, command)
 }
 
 #[tauri::command]

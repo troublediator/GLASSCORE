@@ -47,3 +47,16 @@ pub struct AppState {
     pub media: MediaHandle,
     pub hotkeys: HotkeyHandle,
 }
+
+impl AppState {
+    pub fn forget_ended_session(&self, asked: Option<&str>, snapshot: &crate::media::MediaSnapshot) {
+        let Some(asked) = asked else { return };
+        if snapshot.sessions.iter().any(|session| session.id == asked) {
+            return;
+        }
+        let mut selected = crate::util::lock(&self.selected_session);
+        if selected.as_deref() == Some(asked) {
+            *selected = None;
+        }
+    }
+}
