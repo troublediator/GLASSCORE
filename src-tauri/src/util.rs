@@ -13,8 +13,10 @@ pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 pub fn powershell(script: &str, timeout: Duration) -> Result<String, String> {
+    // Localized Windows writes OEM code pages by default, which is not UTF-8.
+    let script = format!("[Console]::OutputEncoding = [Text.Encoding]::UTF8; {script}");
     let mut child = Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -25,14 +27,8 @@ pub fn powershell(script: &str, timeout: Duration) -> Result<String, String> {
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
-                let mut out = String::new();
-                let mut err = String::new();
-                if let Some(mut stdout) = child.stdout.take() {
-                    let _ = stdout.read_to_string(&mut out);
-                }
-                if let Some(mut stderr) = child.stderr.take() {
-                    let _ = stderr.read_to_string(&mut err);
-                }
+                let out = child.stdout.take().map(read_lossy).unwrap_or_default();
+                let err = child.stderr.take().map(read_lossy).unwrap_or_default();
                 if status.success() {
                     return Ok(out);
                 }
@@ -57,6 +53,12 @@ pub fn powershell(script: &str, timeout: Duration) -> Result<String, String> {
     }
 }
 
+fn read_lossy(mut pipe: impl Read) -> String {
+    let mut bytes = Vec::new();
+    let _ = pipe.read_to_end(&mut bytes);
+    String::from_utf8_lossy(&bytes).trim_start_matches('\u{feff}').to_string()
+}
+
 pub fn with_timeout<T: Send + 'static>(
     timeout: Duration,
     work: impl FnOnce() -> T + Send + 'static,
@@ -79,4 +81,18 @@ pub fn utf16_buf(buf: &[u16]) -> String {
 
 pub fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn powershell_keeps_non_ascii_output_and_errors() {
+        let text = "[string][char]0x416 + [char]0x44F";
+        let out = powershell(text, Duration::from_secs(20)).expect("output");
+        assert_eq!(out.trim(), "Жя");
+        let err = powershell(&format!("throw ({text})"), Duration::from_secs(20)).expect_err("error");
+        assert!(err.contains("Жя"), "{err}");
+    }
 }
