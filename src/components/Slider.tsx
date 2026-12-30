@@ -27,7 +27,6 @@ export function Slider({
   return (
     <label className={`slider${disabled ? " is-disabled" : ""}`}>
       <span className="slider-label">{label}</span>
-      <span className="slider-value">{display ?? Math.round(shown)}</span>
       <input
         type="range"
         min={min}
@@ -46,6 +45,7 @@ export function Slider({
           if (isSliderKey(event.key)) onCommit?.(Number(event.currentTarget.value));
         }}
       />
+      <span className="slider-value">{display ?? Math.round(shown)}</span>
     </label>
   );
 }

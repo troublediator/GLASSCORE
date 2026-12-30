@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Record startup events before windows open, so the event log shows them on first launch.
+- Put slider tracks in the wide column, style shortcut fields, and keep an interval error when leaving an untouched field.
+- Fit the control center into small work areas and keep an untouched island below the top bar.
+- Size the Dock to its content, let clicks pass around it, show overlay errors, and follow display changes.
+- Open the repository link in the default browser.
+- Without a tray icon, closing the control center quits and hiding the island only hides it.
+
 - Update default-device sliders immediately, keep the island on the current output device, and coalesce brightness changes.
 - Load artwork for new tracks, keep chart history at slow intervals, and show island and settings errors.
 - Keep a hidden island hidden when other settings change, and roll back shortcuts and autostart if saving fails.

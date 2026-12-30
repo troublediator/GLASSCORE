@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Slider } from "../components/Slider";
 import { Toggle } from "../components/Toggle";
-import { parseInterval } from "../lib/controls";
+import { intervalChanged, openExternally, parseInterval } from "../lib/controls";
 import { defaultSettings, REPO_URL } from "../lib/defaults";
 import { explain } from "../lib/tauri";
 import { useDesktop } from "../lib/bridge";
@@ -80,6 +80,12 @@ export function SettingsView() {
         active: String(latest.current.performance.activeMs),
         quiet: String(latest.current.performance.compactMs),
       });
+    const saved = kind === "active" ? latest.current.performance.activeMs : latest.current.performance.compactMs;
+    // Leaving an untouched field must not save again or clear another field's error.
+    if (!intervalChanged(intervals[kind], saved)) {
+      showSaved();
+      return;
+    }
     patch((current) => {
       const min = kind === "active" ? 500 : 1000;
       const max = kind === "active" ? 5000 : 30000;
@@ -296,6 +302,7 @@ export function SettingsView() {
           <label className="field">
             Toggle island
             <input
+              type="text"
               value={draftShortcuts.toggleIsland}
               onChange={(event) => setDraftShortcuts({ ...draftShortcuts, toggleIsland: event.target.value })}
               onKeyDown={(event) => {
@@ -306,6 +313,7 @@ export function SettingsView() {
           <label className="field">
             Open control center
             <input
+              type="text"
               value={draftShortcuts.openCenter}
               onChange={(event) => setDraftShortcuts({ ...draftShortcuts, openCenter: event.target.value })}
               onKeyDown={(event) => {
@@ -331,7 +339,13 @@ export function SettingsView() {
           <p className="note">Log: {desktop.about?.logPath ?? "Available in the desktop app"}</p>
           <p className="note">No telemetry. No account. MIT license.</p>
           <p>
-            <a href={desktop.about?.repo ?? REPO_URL}>{desktop.about?.repo ?? REPO_URL}</a>
+            <a
+              href={desktop.about?.repo ?? REPO_URL}
+              onClick={(event) => openExternally(event, desktop.tauri, () => void desktop.openSystem("repo"))}
+              onAuxClick={(event) => openExternally(event, desktop.tauri, () => void desktop.openSystem("repo"))}
+            >
+              {desktop.about?.repo ?? REPO_URL}
+            </a>
           </p>
           <div className="actions">
             <button type="button" className="text-btn" onClick={() => void desktop.restart()}>Restart</button>

@@ -12,6 +12,8 @@ import type {
 } from "./types";
 import { isTauri } from "./tauri";
 
+export type SystemTarget = "sound" | "display" | "volumeMixer" | "taskManager" | "repo";
+
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauri()) {
     throw new Error("GLASSCORE is not connected to the Windows desktop bridge.");
@@ -62,12 +64,13 @@ export const api = {
   setViewFlags: (flags: { performanceOpen?: boolean; islandExpanded?: boolean }) =>
     call<void>("set_view_flags", { flags }),
   islandSetHitRect: (rect: HitRect) => call<void>("island_set_hit_rect", { rect }),
+  dockSetHitRects: (rects: HitRect[]) => call<void>("dock_set_hit_rects", { rects }),
   islandSetDragging: (dragging: boolean) => call<void>("island_set_dragging", { dragging }),
   islandResetPosition: () => call<void>("island_reset_position"),
   islandToggle: () => call<boolean>("island_toggle"),
   notificationsList: () => call<AppEvent[]>("notifications_list"),
   notificationsClear: () => call<AppEvent[]>("notifications_clear"),
-  systemOpen: (target: "sound" | "display" | "volumeMixer" | "taskManager") =>
+  systemOpen: (target: SystemTarget) =>
     call<void>("system_open", { target }),
   systemLock: () => call<void>("system_lock"),
   windowMinimize: () => call<void>("window_minimize"),

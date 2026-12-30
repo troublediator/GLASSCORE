@@ -564,7 +564,10 @@ html[data-window="dock"] #root {
   gap: 8px;
   color: rgba(255,255,255,.94);
 }
+/* The Rust dock window heights in desktop_overlay.rs are sized for these fixed rows. */
 .desktop-widget-strip {
+  height: 70px;
+  flex: none;
   display: grid;
   grid-template-columns: .8fr .9fr .9fr 1.4fr;
   gap: 7px;
@@ -604,6 +607,8 @@ html[data-window="dock"] #root {
   white-space: nowrap;
 }
 .desktop-dock {
+  height: 76px;
+  flex: none;
   width: max-content;
   max-width: 100%;
   margin: 0 auto;
@@ -662,6 +667,15 @@ html[data-window="dock"] #root {
 .desktop-dock-close .desktop-dock-icon {
   color: #ff9a9a;
   font-size: 26px;
+}
+.desktop-error { color: #ff9a9a; }
+.desktop-dock-error {
+  display: block;
+  overflow: hidden;
+  padding: 0 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 @media (prefers-reduced-motion: reduce) {
   .desktop-dock-item { transition: none; }

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { api } from "../lib/api";
 import { formatBps, formatBytes, formatLevel, formatPercent } from "../lib/format";
 import { useDesktop, type WindowLabel } from "../lib/bridge";
 import type { PageId } from "../lib/types";
@@ -21,6 +22,37 @@ export function DesktopOverlay({ label }: { label: Extract<WindowLabel, "topbar"
     return () => window.clearInterval(timer);
   }, []);
 
+  const dockRoot = useRef<HTMLDivElement>(null);
+  const { ready, tauri, toast, dismissToast } = desktop;
+  const widgets = desktop.settings.desktop.widgets;
+
+  useEffect(() => {
+    const root = dockRoot.current;
+    if (!root || !tauri) return;
+    const nodes = Array.from(root.children);
+    const send = () => {
+      const rects = nodes.map((node) => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return { x, y, width, height };
+      });
+      api.dockSetHitRects(rects).catch(() => undefined);
+    };
+    send();
+    const observer = new ResizeObserver(send);
+    nodes.forEach((node) => observer.observe(node));
+    window.addEventListener("resize", send);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", send);
+    };
+  }, [ready, tauri, widgets, toast]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(dismissToast, 6000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
   const currentMedia = desktop.media?.sessions.find(
     (session) => session.id === desktop.media?.currentId,
   );
@@ -41,11 +73,17 @@ export function DesktopOverlay({ label }: { label: Extract<WindowLabel, "topbar"
           <span className="desktop-brand-mark">G</span>
           <span>GLASSCORE</span>
         </button>
-        <div className="desktop-topbar-media">
-          <span className="desktop-live-dot" />
-          <span>{currentMedia?.title || "Desktop"}</span>
-          {currentMedia?.artist ? <span className="desktop-muted">· {currentMedia.artist}</span> : null}
-        </div>
+        {toast ? (
+          <div className="desktop-topbar-media desktop-error" role="alert" title={toast}>
+            <span>{toast}</span>
+          </div>
+        ) : (
+          <div className="desktop-topbar-media">
+            <span className="desktop-live-dot" />
+            <span>{currentMedia?.title || "Desktop"}</span>
+            {currentMedia?.artist ? <span className="desktop-muted">· {currentMedia.artist}</span> : null}
+          </div>
+        )}
         <div className="desktop-topbar-status">
           <span title="CPU usage">CPU {cpu}</span>
           <span title="Output volume">{volume === null || volume === undefined ? "VOL n/a" : `VOL ${formatLevel(volume)}`}</span>
@@ -58,8 +96,8 @@ export function DesktopOverlay({ label }: { label: Extract<WindowLabel, "topbar"
   }
 
   return (
-    <div className="desktop-dock-window">
-      {desktop.settings.desktop.widgets ? (
+    <div className="desktop-dock-window" ref={dockRoot}>
+      {widgets ? (
         <div className="desktop-widget-strip">
           <div className="desktop-widget">
             <span className="desktop-widget-label">Processor</span>
@@ -83,19 +121,25 @@ export function DesktopOverlay({ label }: { label: Extract<WindowLabel, "topbar"
           </div>
         </div>
       ) : null}
-      <nav className="desktop-dock" aria-label="GLASSCORE Dock">
-        {ITEMS.map((item) => (
-          <button key={item.page} type="button" className="desktop-dock-item" onClick={() => void desktop.openMain(item.page)} title={item.label}>
-            <span className="desktop-dock-icon">{item.icon}</span>
-            <span className="desktop-dock-label">{item.label}</span>
-          </button>
-        ))}
-        <span className="desktop-dock-divider" />
-        <button type="button" className="desktop-dock-item desktop-dock-close" onClick={() => void desktop.toggleDesktopOverlay()} title="Turn off Desktop Overlay">
-          <span className="desktop-dock-icon">×</span>
-          <span className="desktop-dock-label">Hide</span>
+      {toast ? (
+        <button type="button" className="desktop-dock desktop-dock-error desktop-error" role="alert" title={toast} onClick={dismissToast}>
+          {toast}
         </button>
-      </nav>
+      ) : (
+        <nav className="desktop-dock" aria-label="GLASSCORE Dock">
+          {ITEMS.map((item) => (
+            <button key={item.page} type="button" className="desktop-dock-item" onClick={() => void desktop.openMain(item.page)} title={item.label}>
+              <span className="desktop-dock-icon">{item.icon}</span>
+              <span className="desktop-dock-label">{item.label}</span>
+            </button>
+          ))}
+          <span className="desktop-dock-divider" />
+          <button type="button" className="desktop-dock-item desktop-dock-close" onClick={() => void desktop.toggleDesktopOverlay()} title="Turn off Desktop Overlay">
+            <span className="desktop-dock-icon">×</span>
+            <span className="desktop-dock-label">Hide</span>
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

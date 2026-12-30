@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialOf, isSliderKey, parseInterval } from "../src/lib/controls";
+import { initialOf, intervalChanged, isSliderKey, parseInterval } from "../src/lib/controls";
 import { explain } from "../src/lib/tauri";
 
 describe("controls", () => {
@@ -16,6 +16,13 @@ describe("controls", () => {
     expect(parseInterval("100", 500, 5000, 1000)).toBe(500);
     expect(parseInterval("9000", 500, 5000, 1000)).toBe(5000);
     expect(parseInterval("1500.4", 500, 5000, 1000)).toBe(1500);
+  });
+
+  it("commits interval fields only after an edit", () => {
+    expect(intervalChanged("1500", 1500)).toBe(false);
+    expect(intervalChanged("", 1500)).toBe(false);
+    expect(intervalChanged("1200", 2000)).toBe(true);
+    expect(intervalChanged("99999", 2000)).toBe(true);
   });
 
   it("takes a whole character for artwork placeholders", () => {

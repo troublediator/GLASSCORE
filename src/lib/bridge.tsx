@@ -8,8 +8,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api } from "./api";
+import { api, type SystemTarget } from "./api";
 import { needsAudioRefresh, withDeviceVolume, withMasterVolume } from "./audioState";
+import { showsBroadcastToast } from "./controls";
 import { appendSample, historyGapMs } from "./history";
 import { createLatestQueue, keepPendingBrightness } from "./latestQueue";
 import { mergeMediaSnapshot, trackNeedingArt } from "./mediaState";
@@ -65,7 +66,7 @@ interface DesktopContextValue {
   setBrightness: (monitorId: string, percent: number) => Promise<void>;
   toggleIsland: () => Promise<void>;
   resetIsland: () => Promise<void>;
-  openSystem: (target: "sound" | "display" | "volumeMixer" | "taskManager") => Promise<void>;
+  openSystem: (target: SystemTarget) => Promise<void>;
   openMain: (page: PageId) => Promise<void>;
   toggleDesktopOverlay: () => Promise<boolean>;
   lock: () => Promise<void>;
@@ -216,7 +217,9 @@ export function DesktopProvider({ label, children }: { label: WindowLabel; child
         await on<string>("navigate", (event) => {
             if (label === "main" && isPage(event.payload)) setPage(event.payload);
           });
-        await on<string>("toast", (event) => setToast(event.payload));
+        await on<string>("toast", (event) => {
+            if (showsBroadcastToast(label)) setToast(event.payload);
+          });
         if (cancel) return;
         const ui = await retryStartup(() => api.uiReady());
         if (cancel) return;
