@@ -8,6 +8,7 @@
     "core:window:allow-start-dragging",
     "allow-about-info",
     "allow-desktop-overlay-toggle",
+    "allow-dock-set-hit-rects",
     "allow-app-quit",
     "allow-app-restart",
     "allow-audio-peaks",

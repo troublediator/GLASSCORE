@@ -244,21 +244,38 @@ fn island_set_dragging(state: State<AppState>, dragging: bool) {
         .store(dragging, std::sync::atomic::Ordering::Relaxed);
 }
 
-#[tauri::command]
-fn island_set_hit_rect(state: State<AppState>, rect: HitRectUpdate) {
+fn valid_hit_rect(rect: HitRectUpdate) -> Option<HitRect> {
     if ![rect.x, rect.y, rect.width, rect.height].iter().all(|value| value.is_finite()) {
-        return;
+        return None;
     }
     if rect.width < 0.0 || rect.height < 0.0 || rect.width > 4000.0 || rect.height > 4000.0 {
-        return;
+        return None;
     }
-    *lock(&state.hit_rect) = HitRect {
+    Some(HitRect {
         x: rect.x,
         y: rect.y,
         width: rect.width,
         height: rect.height,
         ready: true,
+    })
+}
+
+#[tauri::command]
+fn island_set_hit_rect(state: State<AppState>, rect: HitRectUpdate) {
+    if let Some(rect) = valid_hit_rect(rect) {
+        *lock(&state.hit_rect) = rect;
+    }
+}
+
+#[tauri::command]
+fn dock_set_hit_rects(state: State<AppState>, rects: Vec<HitRectUpdate>) {
+    // Any invalid region leaves the whole dock window clickable.
+    let valid: Option<Vec<HitRect>> = if rects.len() > 4 {
+        None
+    } else {
+        rects.into_iter().map(valid_hit_rect).collect()
     };
+    *lock(&state.dock_rects) = valid.unwrap_or_default();
 }
 
 #[tauri::command]
@@ -331,11 +348,13 @@ fn window_minimize(window: WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 fn window_hide(app: AppHandle, window: WebviewWindow, state: State<AppState>) -> Result<(), String> {
-    if state.tray_ready.load(std::sync::atomic::Ordering::Relaxed) {
-        window.hide().map_err(|err| err.to_string())
-    } else {
-        app.exit(0);
-        Ok(())
+    let tray_ready = state.tray_ready.load(std::sync::atomic::Ordering::Relaxed);
+    match crate::pure::close_action(window.label(), tray_ready) {
+        crate::pure::CloseAction::Hide => window.hide().map_err(|err| err.to_string()),
+        crate::pure::CloseAction::Quit => {
+            app.exit(0);
+            Ok(())
+        }
     }
 }
 
@@ -356,6 +375,7 @@ pub fn attach(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry>
         about_info,
         app_quit,
         desktop_overlay_toggle,
+        dock_set_hit_rects,
         app_restart,
         audio_peaks,
         audio_set_mute,
@@ -402,6 +422,6 @@ fn about_info(app: AppHandle, state: State<AppState>) -> AboutInfo {
         arch: std::env::consts::ARCH.into(),
         config_dir,
         log_path: state.log_path.display().to_string(),
-        repo: "https://github.com/troublediator/GLASSCORE".into(),
+        repo: system::REPO_URL.into(),
     }
 }

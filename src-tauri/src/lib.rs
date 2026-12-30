@@ -51,14 +51,17 @@ pub fn run() {
             if let tauri::RunEvent::WindowEvent { label, event, .. } = event {
                 match event {
                     tauri::WindowEvent::CloseRequested { api, .. } => {
-                        let hide = app
+                        let tray_ready = app
                             .try_state::<AppState>()
                             .is_some_and(|state| state.tray_ready.load(std::sync::atomic::Ordering::Relaxed));
-                        if hide {
-                            api.prevent_close();
-                            if let Some(window) = app.get_webview_window(&label) {
-                                let _ = window.hide();
+                        api.prevent_close();
+                        match pure::close_action(&label, tray_ready) {
+                            pure::CloseAction::Hide => {
+                                if let Some(window) = app.get_webview_window(&label) {
+                                    let _ = window.hide();
+                                }
                             }
+                            pure::CloseAction::Quit => app.exit(0),
                         }
                     }
                     tauri::WindowEvent::Moved(position) if label == "island" => {
@@ -92,8 +95,15 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
         loaded.island.enabled,
     )
     .map_err(std::io::Error::other)?;
-    let events = notifications::load(&events_path);
     let startup_hotkey_error = hotkeys.startup_error();
+    if let Some(err) = &startup_hotkey_error {
+        logutil::log_line(&log_path, err);
+    }
+    let events = notifications::startup_log(
+        &events_path,
+        loaded.notifications.enabled,
+        startup_hotkey_error.as_deref(),
+    );
     app.manage(AppState {
         settings: std::sync::Mutex::new(loaded),
         path,
@@ -102,6 +112,8 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
         events: std::sync::Mutex::new(events),
         flags: std::sync::Mutex::new(pure::ViewFlags::default()),
         hit_rect: std::sync::Mutex::new(state::HitRect::default()),
+        dock_rects: std::sync::Mutex::new(Vec::new()),
+        island_home: std::sync::Mutex::new(None),
         selected_session: std::sync::Mutex::new(None),
         pending_pos: std::sync::Mutex::new(None),
         autostart_launch,
@@ -111,13 +123,8 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
         media,
         hotkeys,
     });
-    // Windows are declared with "create": false so no webview can invoke a
-    // command before AppState is managed.
-    for config in app.config().app.windows.clone() {
-        if !config.create {
-            tauri::WebviewWindowBuilder::from_config(&handle, &config)?.build()?;
-        }
-    }
+    // Creating a webview pumps messages, so an earlier window can read state
+    // while later ones are still being built. Finish startup state first.
     match tray::install(app) {
         Ok(()) => handle
             .state::<AppState>()
@@ -125,6 +132,14 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
             .store(true, std::sync::atomic::Ordering::Relaxed),
         Err(err) => logutil::log_line(&log_path, &format!("Tray icon was not created: {err}")),
     }
+    // Windows are declared with "create": false so no webview can invoke a
+    // command before AppState is managed.
+    for config in app.config().app.windows.clone() {
+        if !config.create {
+            tauri::WebviewWindowBuilder::from_config(&handle, &config)?.build()?;
+        }
+    }
+    focus::fit_to_screen(&handle);
     island::place(&handle);
     if let Err(err) = desktop_overlay::place(&handle, overlay_widgets) {
         crate::logutil::log_line(&log_path, &err);
@@ -132,11 +147,6 @@ fn boot(app: &mut tauri::App, autostart_launch: bool) -> Result<(), Box<dyn std:
     single_instance::listen(handle.clone());
     island::spawn(handle.clone());
     sampler::spawn(handle.clone());
-    notifications::record(&handle, "info", "GLASSCORE started", "The control center is running.");
-    if let Some(err) = startup_hotkey_error {
-        logutil::log_line(&log_path, &err);
-        notifications::record(&handle, "warn", "Shortcut not registered", &err);
-    }
     Ok(())
 }
 

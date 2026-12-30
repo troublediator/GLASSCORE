@@ -19,7 +19,11 @@ pub fn spawn(app: AppHandle) {
             let mut last_volume = last_perf;
             let mut last_flags = ViewFlags::default();
             let mut last_volume_value: Option<(Option<f32>, Option<bool>)> = None;
+            let mut layout = crate::pure::ChangeWatch::new(crate::desktop_overlay::layout_key(&app));
             loop {
+                if layout.changed(crate::desktop_overlay::layout_key(&app)) {
+                    crate::desktop_overlay::relayout(&app);
+                }
                 let state = app.state::<AppState>();
                 let mut flags = *lock(&state.flags);
                 flags.main_visible = visible(&app, "main");

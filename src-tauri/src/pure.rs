@@ -239,6 +239,95 @@ pub fn default_island_position(screen: ScreenRect, window_w: i32, margin: i32) -
     (x, y)
 }
 
+/// Shrink and center a window that does not fit its work area. Returns `None`
+/// when the window already fits, so normal placement is left alone.
+pub fn fit_in_work_area(window: ScreenRect, area: ScreenRect) -> Option<ScreenRect> {
+    if area.w <= 0 || area.h <= 0 {
+        return None;
+    }
+    let fits = window.x >= area.x
+        && window.y >= area.y
+        && window.x.saturating_add(window.w) <= area.x.saturating_add(area.w)
+        && window.y.saturating_add(window.h) <= area.y.saturating_add(area.h);
+    if fits {
+        return None;
+    }
+    let w = window.w.min(area.w);
+    let h = window.h.min(area.h);
+    Some(ScreenRect {
+        x: area.x.saturating_add((area.w - w) / 2),
+        y: area.y.saturating_add((area.h - h) / 2),
+        w,
+        h,
+    })
+}
+
+/// Gap above the island. The island card sits `inset` below its window edge,
+/// so the card lands `margin` below the top bar when that bar is shown.
+pub fn island_top_margin(margin: i32, topbar: i32, inset: i32) -> i32 {
+    if topbar <= 0 {
+        margin
+    } else {
+        topbar.saturating_add(margin).saturating_sub(inset).max(margin)
+    }
+}
+
+/// Keep an island attached to its default spot. A move while that spot is
+/// unchanged is a user drag; a move after the spot itself shifted comes from
+/// a display change and keeps the attachment.
+pub fn track_home(tracked: Option<(i32, i32)>, moved_to: (i32, i32), home: (i32, i32)) -> Option<(i32, i32)> {
+    match tracked {
+        Some(previous) if previous != home || moved_to == home => Some(home),
+        _ => None,
+    }
+}
+
+/// Reports when an observed value changes. Missing readings are ignored.
+pub struct ChangeWatch<T> {
+    last: Option<T>,
+}
+
+impl<T: PartialEq> ChangeWatch<T> {
+    pub fn new(last: Option<T>) -> Self {
+        Self { last }
+    }
+
+    pub fn changed(&mut self, next: Option<T>) -> bool {
+        let Some(next) = next else {
+            return false;
+        };
+        if self.last.as_ref() == Some(&next) {
+            return false;
+        }
+        self.last = Some(next);
+        true
+    }
+}
+
+/// Whether a point lies inside any of the given rectangles, grown by `pad`.
+pub fn hits_any(rects: &[(f64, f64, f64, f64)], x: f64, y: f64, pad: f64) -> bool {
+    rects
+        .iter()
+        .any(|&(left, top, w, h)| x >= left - pad && x <= left + w + pad && y >= top - pad && y <= top + h + pad)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloseAction {
+    Hide,
+    Quit,
+}
+
+/// Closing the control center without a tray icon quits: the hidden helper
+/// windows would otherwise keep an unreachable process alive. Hiding the
+/// island never quits, because the control center is still there.
+pub fn close_action(label: &str, tray_ready: bool) -> CloseAction {
+    if tray_ready || label != "main" {
+        CloseAction::Hide
+    } else {
+        CloseAction::Quit
+    }
+}
+
 /// Keep the island inside a work area. Physical pixels, so DPI is already in the rects.
 pub fn clamp_island_origin(
     x: i32,
@@ -445,6 +534,71 @@ pub fn parse_volume_cli(args: &[String]) -> Result<Option<VolumeCli>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn rect(x: i32, y: i32, w: i32, h: i32) -> ScreenRect {
+        ScreenRect { x, y, w, h }
+    }
+
+    #[test]
+    fn oversized_window_is_fitted_into_the_work_area() {
+        assert_eq!(
+            fit_in_work_area(rect(123, 0, 1120, 760), rect(0, 0, 1366, 728)),
+            Some(rect(123, 0, 1120, 728))
+        );
+        assert_eq!(
+            fit_in_work_area(rect(0, 8, 1044, 760), rect(0, 0, 1024, 728)),
+            Some(rect(0, 0, 1024, 728))
+        );
+        assert_eq!(
+            fit_in_work_area(rect(-1300, 0, 1120, 760), rect(-1280, 40, 1280, 680)),
+            Some(rect(-1200, 40, 1120, 680))
+        );
+        assert_eq!(fit_in_work_area(rect(400, 140, 1120, 760), rect(0, 0, 1920, 1040)), None);
+        assert_eq!(fit_in_work_area(rect(0, 0, 100, 100), rect(0, 0, 0, 0)), None);
+    }
+
+    #[test]
+    fn island_starts_below_the_top_bar() {
+        assert_eq!(island_top_margin(16, 0, 10), 16);
+        assert_eq!(island_top_margin(16, 44, 10) + 10, 60);
+    }
+
+    #[test]
+    fn island_stays_home_across_display_changes_until_dragged() {
+        let home = (720, 50);
+        assert_eq!(track_home(Some(home), home, home), Some(home));
+        assert_eq!(track_home(Some(home), (800, 90), home), None);
+        assert_eq!(track_home(Some(home), (401, 52), (400, 50)), Some((400, 50)));
+        assert_eq!(track_home(None, home, home), None);
+    }
+
+    #[test]
+    fn display_changes_are_reported_once() {
+        let mut watch = ChangeWatch::new(Some(1920));
+        assert!(!watch.changed(Some(1920)));
+        assert!(!watch.changed(None));
+        assert!(!watch.changed(Some(1920)));
+        assert!(watch.changed(Some(1280)));
+        assert!(!watch.changed(Some(1280)));
+    }
+
+    #[test]
+    fn only_drawn_regions_take_clicks() {
+        let regions = [(10.0, 0.0, 740.0, 60.0), (130.0, 80.0, 500.0, 76.0)];
+        assert!(hits_any(&regions, 300.0, 100.0, 0.0));
+        assert!(hits_any(&regions, 20.0, 20.0, 0.0));
+        assert!(!hits_any(&regions, 20.0, 100.0, 0.0));
+        assert!(hits_any(&regions, 125.0, 100.0, 8.0));
+        assert!(!hits_any(&[], 0.0, 0.0, 8.0));
+    }
+
+    #[test]
+    fn closing_without_a_tray_quits_only_from_the_control_center() {
+        assert_eq!(close_action("main", true), CloseAction::Hide);
+        assert_eq!(close_action("main", false), CloseAction::Quit);
+        assert_eq!(close_action("island", false), CloseAction::Hide);
+        assert_eq!(close_action("island", true), CloseAction::Hide);
+    }
 
     #[test]
     fn hidden_windows_do_not_sample() {

@@ -38,6 +38,9 @@ pub struct AppState {
     pub events: Mutex<Vec<AppEvent>>,
     pub flags: Mutex<ViewFlags>,
     pub hit_rect: Mutex<HitRect>,
+    pub dock_rects: Mutex<Vec<HitRect>>,
+    /// Default spot the island was put on, until the user drags it away.
+    pub island_home: Mutex<Option<(i32, i32)>>,
     pub selected_session: Mutex<Option<String>>,
     pub pending_pos: Mutex<Option<(i32, i32, Instant)>>,
     pub autostart_launch: bool,

@@ -4,11 +4,35 @@ use crate::settings::{self, Settings};
 use crate::state::AppState;
 use crate::util::lock;
 
-const TOPBAR_HEIGHT: f64 = 44.0;
+pub const TOPBAR_HEIGHT: f64 = 44.0;
 const DOCK_WIDTH: f64 = 760.0;
-const DOCK_HEIGHT_WIDGETS: f64 = 156.0;
-const DOCK_HEIGHT_COMPACT: f64 = 88.0;
+// Tall enough for the rendered dock, widget strip and window padding.
+const DOCK_HEIGHT_WIDGETS: f64 = 176.0;
+const DOCK_HEIGHT_COMPACT: f64 = 96.0;
 const DOCK_MARGIN: f64 = 10.0;
+
+fn dock_height(widgets_enabled: bool) -> f64 {
+    if widgets_enabled { DOCK_HEIGHT_WIDGETS } else { DOCK_HEIGHT_COMPACT }
+}
+
+/// Primary work area and scale, used to notice display changes.
+pub fn layout_key(app: &AppHandle) -> Option<(i32, i32, u32, u32, u64)> {
+    let monitor = app.get_webview_window("main")?.primary_monitor().ok()??;
+    let area = monitor.work_area();
+    Some((area.position.x, area.position.y, area.size.width, area.size.height, monitor.scale_factor().to_bits()))
+}
+
+/// Re-place the overlay after the resolution, scale or taskbar changed.
+pub fn relayout(app: &AppHandle) {
+    crate::island::follow_topbar(app);
+    let state = app.state::<AppState>();
+    let desktop = lock(&state.settings).desktop.clone();
+    if desktop.enabled {
+        if let Err(err) = place(app, desktop.widgets) {
+            crate::logutil::log_line(&state.log_path, &err);
+        }
+    }
+}
 
 pub fn place(app: &AppHandle, widgets_enabled: bool) -> Result<(), String> {
     let reference = app
@@ -37,7 +61,7 @@ pub fn place(app: &AppHandle, widgets_enabled: bool) -> Result<(), String> {
 
     if let Some(dock) = app.get_webview_window("dock") {
         let width = (DOCK_WIDTH * scale).round().max(1.0).min(area.size.width as f64) as u32;
-        let requested_height = if widgets_enabled { DOCK_HEIGHT_WIDGETS } else { DOCK_HEIGHT_COMPACT };
+        let requested_height = dock_height(widgets_enabled);
         let height = (requested_height * scale).round().max(1.0).min(area.size.height as f64) as u32;
         let margin = ((DOCK_MARGIN * scale).round() as u32).min(area.size.height.saturating_sub(height)) as i32;
         let x = area.position.x + (area.size.width as i32 - width as i32) / 2;
@@ -52,6 +76,7 @@ pub fn place(app: &AppHandle, widgets_enabled: bool) -> Result<(), String> {
 }
 
 pub fn apply(app: &AppHandle, settings: &Settings) -> Result<(), String> {
+    crate::island::follow_topbar(app);
     if settings.desktop.enabled {
         place(app, settings.desktop.widgets)?;
     }

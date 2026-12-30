@@ -36,6 +36,29 @@ pub fn record(app: &AppHandle, level: &str, title: &str, body: &str) {
         return;
     }
     let mut events = lock(&state.events);
+    push(&mut events, level, title, body);
+    let snapshot = events.clone();
+    // Save under the lock so an older snapshot cannot overwrite a newer one.
+    save(&state.events_path, &snapshot);
+    drop(events);
+    let _ = app.emit("notifications", snapshot);
+}
+
+/// The event log a starting app hands to its windows. Creating a webview
+/// pumps messages, so these entries must exist before the first window does.
+pub fn startup_log(path: &Path, enabled: bool, hotkey_error: Option<&str>) -> Vec<AppEvent> {
+    let mut events = load(path);
+    if enabled {
+        push(&mut events, "info", "GLASSCORE started", "The control center is running.");
+        if let Some(err) = hotkey_error {
+            push(&mut events, "warn", "Shortcut not registered", err);
+        }
+        save(path, &events);
+    }
+    events
+}
+
+fn push(events: &mut Vec<AppEvent>, level: &str, title: &str, body: &str) {
     let id = events.iter().map(|event| event.id).max().unwrap_or(0).saturating_add(1);
     events.insert(
         0,
@@ -48,11 +71,6 @@ pub fn record(app: &AppHandle, level: &str, title: &str, body: &str) {
         },
     );
     events.truncate(MAX_EVENTS);
-    let snapshot = events.clone();
-    // Save under the lock so an older snapshot cannot overwrite a newer one.
-    save(&state.events_path, &snapshot);
-    drop(events);
-    let _ = app.emit("notifications", snapshot);
 }
 
 pub fn clear(app: &AppHandle) -> Vec<AppEvent> {
@@ -69,6 +87,20 @@ pub fn clear(app: &AppHandle) -> Vec<AppEvent> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn startup_entries_are_in_the_initial_log() {
+        let path = std::env::temp_dir().join(format!("glasscore-events-start-{}.json", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        assert!(startup_log(&path, false, Some("taken")).is_empty());
+        let events = startup_log(&path, true, Some("taken"));
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].title, "Shortcut not registered");
+        assert_eq!(events[1].title, "GLASSCORE started");
+        assert_eq!(startup_log(&path, true, None)[0].id, 3);
+        assert_eq!(load(&path).len(), 3);
+        let _ = std::fs::remove_file(&path);
+    }
 
     #[test]
     fn bom_prefixed_event_log_still_loads() {

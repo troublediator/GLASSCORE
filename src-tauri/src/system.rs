@@ -5,8 +5,15 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 const WAIT_PID_ARG: &str = "--wait-pid";
 
+pub const REPO_URL: &str = "https://github.com/troublediator/GLASSCORE";
+
 pub fn open_target(target: &str) -> Result<(), String> {
     match target {
+        "repo" => Command::new("explorer.exe")
+            .arg(REPO_URL)
+            .spawn()
+            .map(|_| ())
+            .map_err(|err| format!("Could not open the repository link: {err}")),
         "sound" => open_settings("ms-settings:sound"),
         "display" => open_settings("ms-settings:display"),
         "volumeMixer" => open_settings("ms-settings:apps-volume"),

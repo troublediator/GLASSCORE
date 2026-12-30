@@ -3,6 +3,7 @@ fn main() {
         tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
             "about_info",
             "desktop_overlay_toggle",
+            "dock_set_hit_rects",
             "app_quit",
             "app_restart",
             "audio_peaks",
